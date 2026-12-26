@@ -1,0 +1,509 @@
+/* Lead Sync admin theme, on top of Filament's own stylesheet. Plain CSS, no build step.
+
+   Look: warm cream page, dark floating sidebar, teal accent, round soft cards.
+
+   Rule for shadows: never write "box-shadow" on a Filament card, input or button.
+   Filament draws their borders and focus rings with it. Set --tw-shadow instead:
+   it is added next to the ring, not in place of it. */
+
+:root {
+    --ls-ink: #1c1917;
+    --ls-ink-deep: #100e0d;
+    --ls-cream: #f6f3ee;
+    --ls-radius: 1.125rem;
+    --ls-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --ls-card-shadow: 0 1px 2px rgb(28 25 23 / 0.04), 0 10px 28px -14px rgb(28 25 23 / 0.16);
+    --ls-card-shadow-hover: 0 2px 4px rgb(28 25 23 / 0.05), 0 22px 40px -18px rgb(13 148 136 / 0.35);
+}
+
+.dark {
+    --ls-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 14px 30px -16px rgb(0 0 0 / 0.7);
+    --ls-card-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.3), 0 22px 40px -18px rgb(45 212 191 / 0.3);
+}
+
+::selection {
+    background: var(--primary-200);
+    color: var(--ls-ink);
+}
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(120 113 108 / 0.45) transparent;
+}
+
+/* ---------- Page ---------- */
+
+.fi-body {
+    background:
+        radial-gradient(56rem 28rem at 100% -8%, rgb(153 246 228 / 0.55), transparent 62%),
+        radial-gradient(40rem 26rem at -8% 108%, rgb(253 230 138 / 0.38), transparent 60%),
+        var(--ls-cream);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+}
+
+.dark .fi-body {
+    background:
+        radial-gradient(56rem 28rem at 100% -8%, rgb(13 148 136 / 0.2), transparent 62%),
+        radial-gradient(40rem 26rem at -8% 108%, rgb(180 83 9 / 0.12), transparent 60%),
+        #0c0a09;
+    background-attachment: fixed;
+}
+
+/* ---------- Top bar: frosted glass ---------- */
+
+.fi-topbar {
+    background: rgb(255 255 255 / 0.7);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    backdrop-filter: blur(16px) saturate(1.5);
+}
+
+.dark .fi-topbar {
+    background: rgb(16 14 13 / 0.72);
+}
+
+.fi-topbar .fi-logo {
+    transition: transform 0.25s var(--ls-ease);
+}
+
+.fi-topbar a:hover .fi-logo {
+    transform: scale(1.04);
+}
+
+.fi-topbar .fi-icon-btn {
+    border-radius: 0.75rem;
+    transition: background-color 0.2s, transform 0.2s var(--ls-ease);
+}
+
+.fi-topbar .fi-icon-btn:hover {
+    transform: scale(1.08);
+}
+
+.fi-global-search-field .fi-input-wrp {
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.85);
+}
+
+.dark .fi-global-search-field .fi-input-wrp {
+    background: rgb(255 255 255 / 0.05);
+}
+
+.fi-user-menu-trigger .fi-avatar,
+.fi-user-avatar {
+    outline: 2px solid var(--primary-500);
+    outline-offset: 2px;
+    transition: outline-offset 0.2s var(--ls-ease);
+}
+
+.fi-user-menu-trigger:hover .fi-avatar {
+    outline-offset: 4px;
+}
+
+/* ---------- Sidebar: dark, in light mode too ---------- */
+
+.fi-sidebar.fi-main-sidebar {
+    background: linear-gradient(180deg, var(--ls-ink) 0%, var(--ls-ink-deep) 100%);
+}
+
+@media (min-width: 1024px) {
+    .fi-sidebar.fi-main-sidebar {
+        top: calc(4rem + 0.75rem);
+        height: calc(100dvh - 4rem - 1.5rem);
+        margin: 0.75rem 0 0.75rem 0.75rem;
+        border-radius: 1.25rem;
+        overflow: hidden;
+        --tw-shadow: 0 24px 44px -22px rgb(28 25 23 / 0.6);
+        box-shadow: var(--tw-shadow);
+    }
+
+    .dark .fi-sidebar.fi-main-sidebar {
+        outline: 1px solid rgb(255 255 255 / 0.07);
+        outline-offset: -1px;
+    }
+}
+
+/* On a phone the sidebar slides in with its own logo: use the light-text one. */
+.fi-sidebar-header {
+    background: transparent;
+    margin-bottom: 0.25rem;
+}
+
+.fi-sidebar-header .fi-logo.fi-logo-light {
+    display: none;
+}
+
+.fi-sidebar-header .fi-logo.fi-logo-dark {
+    display: flex;
+}
+
+.fi-sidebar img.fi-logo.fi-logo-dark {
+    display: block;
+}
+
+.fi-sidebar .fi-sidebar-group-label {
+    color: #a8a29e;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+
+.fi-sidebar .fi-sidebar-group-collapse-btn,
+.fi-sidebar .fi-sidebar-group-btn .fi-icon {
+    color: #78716c;
+}
+
+.fi-sidebar .fi-sidebar-item-btn {
+    border-radius: 0.75rem;
+    transition: background-color 0.2s, transform 0.2s var(--ls-ease);
+}
+
+.fi-sidebar .fi-sidebar-item-label {
+    color: #e7e5e4;
+    font-weight: 600;
+}
+
+.fi-sidebar .fi-sidebar-item-icon {
+    color: #a8a29e;
+    transition: color 0.2s, transform 0.2s var(--ls-ease);
+}
+
+.fi-sidebar .fi-sidebar-item-btn:hover,
+.fi-sidebar .fi-sidebar-item-btn:focus-visible {
+    background-color: rgb(255 255 255 / 0.08);
+    transform: translateX(3px);
+}
+
+.fi-sidebar .fi-sidebar-item-btn:hover .fi-sidebar-item-icon {
+    color: #5eead4;
+    transform: scale(1.1);
+}
+
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background: linear-gradient(90deg, #0f766e 0%, #14b8a6 100%);
+    transform: none;
+}
+
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon {
+    color: #fff;
+}
+
+/* ---------- Page heading ---------- */
+
+.fi-header-heading {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+}
+
+.fi-breadcrumbs-item-label {
+    font-weight: 600;
+    transition: color 0.2s;
+}
+
+.fi-breadcrumbs a.fi-breadcrumbs-item-label:hover {
+    color: var(--primary-600);
+}
+
+/* ---------- Cards: sections, tables, stats ---------- */
+
+.fi-section,
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat,
+.fi-fo-tabs,
+.fi-sc-tabs {
+    border-radius: var(--ls-radius);
+    --tw-shadow: var(--ls-card-shadow);
+}
+
+.fi-section,
+.fi-ta-ctn {
+    transition: --tw-shadow 0.3s;
+}
+
+.fi-section-header-heading {
+    font-weight: 800;
+    letter-spacing: -0.015em;
+}
+
+.fi-wi-stats-overview-stat {
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.25s var(--ls-ease);
+}
+
+.fi-wi-stats-overview-stat::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: linear-gradient(180deg, #2dd4bf, #0d9488);
+    transform: scaleY(0.35);
+    transform-origin: top;
+    transition: transform 0.3s var(--ls-ease);
+}
+
+.fi-wi-stats-overview-stat:hover {
+    transform: translateY(-4px);
+    --tw-shadow: var(--ls-card-shadow-hover);
+}
+
+.fi-wi-stats-overview-stat:hover::before {
+    transform: scaleY(1);
+}
+
+.fi-wi-stats-overview-stat-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.fi-wi-stats-overview-stat-value {
+    font-size: 2.25rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Tables ---------- */
+
+.fi-ta-header-cell {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.fi-ta-table > thead > tr {
+    background: rgb(246 243 238 / 0.7);
+}
+
+.dark .fi-ta-table > thead > tr {
+    background: rgb(255 255 255 / 0.03);
+}
+
+.fi-ta-row {
+    transition: background-color 0.18s;
+}
+
+.fi-ta-table > tbody > .fi-ta-row:hover {
+    background-color: rgb(204 251 241 / 0.45);
+}
+
+.dark .fi-ta-table > tbody > .fi-ta-row:hover {
+    background-color: rgb(45 212 191 / 0.07);
+}
+
+.fi-ta-cell {
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Buttons, links, badges ---------- */
+
+.fi-btn {
+    border-radius: 0.75rem;
+    font-weight: 700;
+    transition: transform 0.18s var(--ls-ease), filter 0.18s, background-color 0.18s;
+}
+
+.fi-btn:hover {
+    transform: translateY(-2px);
+    filter: saturate(1.1);
+}
+
+.fi-btn:active {
+    transform: translateY(0) scale(0.97);
+}
+
+.fi-btn.fi-color-primary:not(.fi-outlined),
+.fi-btn.fi-color-primary:not(.fi-outlined):hover {
+    background-image: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
+    color: #fff;
+    filter: drop-shadow(0 6px 10px rgb(13 148 136 / 0.35));
+}
+
+.fi-btn.fi-color-primary:not(.fi-outlined) .fi-icon,
+.fi-btn.fi-color-primary:not(.fi-outlined) .fi-loading-indicator {
+    color: #fff;
+}
+
+.fi-link {
+    transition: color 0.18s, opacity 0.18s;
+}
+
+.fi-link:hover {
+    opacity: 0.8;
+}
+
+.fi-icon-btn {
+    transition: transform 0.18s var(--ls-ease), background-color 0.18s;
+}
+
+.fi-badge {
+    border-radius: 999px;
+    padding-inline: 0.6rem;
+    font-weight: 700;
+}
+
+/* ---------- Forms ---------- */
+
+.fi-input-wrp {
+    border-radius: 0.75rem;
+    transition: --tw-shadow 0.2s, background-color 0.2s;
+}
+
+.fi-fo-field-label-content {
+    font-weight: 700;
+}
+
+/* ---------- Tabs: pills ---------- */
+
+.fi-tabs {
+    border-radius: 999px;
+    padding: 0.3rem;
+    --tw-shadow: var(--ls-card-shadow);
+}
+
+.fi-tabs-item {
+    border-radius: 999px;
+    font-weight: 700;
+    transition: background-color 0.2s, color 0.2s, transform 0.2s var(--ls-ease);
+}
+
+.fi-tabs-item:hover {
+    transform: translateY(-1px);
+}
+
+.fi-tabs-item.fi-active {
+    background: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
+}
+
+.fi-tabs-item.fi-active .fi-tabs-item-label,
+.fi-tabs-item.fi-active > .fi-icon {
+    color: #fff;
+}
+
+/* ---------- Menus and pop-ups ---------- */
+
+.fi-dropdown-panel {
+    border-radius: 1rem;
+    --tw-shadow: 0 24px 48px -20px rgb(28 25 23 / 0.35);
+}
+
+.fi-dropdown-list-item {
+    border-radius: 0.625rem;
+    transition: background-color 0.15s, padding-inline-start 0.2s var(--ls-ease);
+}
+
+.fi-dropdown-list-item:hover {
+    padding-inline-start: 0.875rem;
+}
+
+.fi-modal-window {
+    border-radius: 1.5rem;
+}
+
+.fi-no-notification {
+    border-radius: 1rem;
+}
+
+/* ---------- Sign-in page ---------- */
+
+.fi-simple-layout {
+    background:
+        radial-gradient(44rem 30rem at 12% 8%, rgb(94 234 212 / 0.55), transparent 60%),
+        radial-gradient(40rem 28rem at 90% 92%, rgb(252 211 77 / 0.4), transparent 60%),
+        var(--ls-cream);
+}
+
+.dark .fi-simple-layout {
+    background:
+        radial-gradient(44rem 30rem at 12% 8%, rgb(13 148 136 / 0.35), transparent 60%),
+        radial-gradient(40rem 28rem at 90% 92%, rgb(180 83 9 / 0.2), transparent 60%),
+        #0c0a09;
+}
+
+.fi-simple-main {
+    border-radius: 1.75rem;
+    --tw-shadow: 0 40px 80px -40px rgb(28 25 23 / 0.45);
+    animation: ls-pop 0.5s var(--ls-ease) both;
+}
+
+.fi-simple-header-heading {
+    font-weight: 800;
+    letter-spacing: -0.03em;
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes ls-rise {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes ls-pop {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.fi-header,
+.fi-page-content {
+    animation: ls-rise 0.45s var(--ls-ease) both;
+}
+
+.fi-page-content {
+    animation-delay: 0.06s;
+}
+
+.fi-wi-stats-overview-stat {
+    animation: ls-rise 0.45s var(--ls-ease) both;
+}
+
+.fi-wi-stats-overview-stat:nth-child(2) {
+    animation-delay: 0.05s;
+}
+
+.fi-wi-stats-overview-stat:nth-child(3) {
+    animation-delay: 0.1s;
+}
+
+.fi-wi-stats-overview-stat:nth-child(4) {
+    animation-delay: 0.15s;
+}
+
+.fi-wi-stats-overview-stat:nth-child(5) {
+    animation-delay: 0.2s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .fi-btn:hover,
+    .fi-tabs-item:hover,
+    .fi-wi-stats-overview-stat:hover,
+    .fi-sidebar .fi-sidebar-item-btn:hover {
+        transform: none;
+    }
+}
