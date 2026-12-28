@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Clients\Pages;
 
+use App\Filament\Actions\DeleteClientAction;
 use App\Filament\Actions\SendTestLeadAction;
 use App\Filament\Resources\Clients\ClientResource;
 use App\Filament\Resources\Clients\Tables\ClientsTable;
@@ -21,6 +22,7 @@ class ViewClient extends ViewRecord
             ...ClientsTable::switchActions(),
             SendTestLeadAction::make(),
             EditAction::make(),
+            DeleteClientAction::make(),
         ];
     }
 }

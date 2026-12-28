@@ -16,6 +16,7 @@ use Throwable;
 /**
  * Runs every minute. For each PENDING/SENT lead whose check time has come:
  *   in EngageFlow now?   → SYNCED
+ *   no EngageFlow data?  → wait (no try made or counted)
  *   tries left?          → send to Pabbly (again)
  *   no tries left?       → FAILED (Phase 5 sends the alert)
  */
@@ -28,7 +29,7 @@ class ReconcileLeads extends Command
 
     public function handle(LeadMatcher $matcher, SystemHealth $health): int
     {
-        $counts = ['synced' => 0, 'sent' => 0, 'failed' => 0, 'skipped' => 0, 'errors' => 0];
+        $counts = ['synced' => 0, 'sent' => 0, 'failed' => 0, 'waiting' => 0, 'skipped' => 0, 'errors' => 0];
         $maxAttempts = (int) config('leadsync.max_attempts');
 
         Lead::dueForCheck()->chunkById(200, function ($leads) use ($matcher, $maxAttempts, &$counts) {
@@ -62,8 +63,8 @@ class ReconcileLeads extends Command
         $health->recordReconcileSuccess();
 
         $this->info(sprintf(
-            'Synced %d, sent to Pabbly %d, failed %d, skipped (busy or changed) %d.',
-            $counts['synced'], $counts['sent'], $counts['failed'], $counts['skipped'],
+            'Synced %d, sent to Pabbly %d, failed %d, waiting for EngageFlow data %d, skipped (busy or changed) %d.',
+            $counts['synced'], $counts['sent'], $counts['failed'], $counts['waiting'], $counts['skipped'],
         ).($counts['errors'] ? " Errors: {$counts['errors']} (see the log)." : ''));
 
         return self::SUCCESS;
@@ -85,6 +86,14 @@ class ReconcileLeads extends Command
             $lead->markSynced($efLead);
 
             return 'synced';
+        }
+
+        // No EngageFlow data yet (ever, or since the latest send): nothing to
+        // judge the lead by, so no try is made or counted. Looked at again later.
+        if (! $lead->engageflowHasSpoken()) {
+            $lead->update(['next_check_at' => now()->addMinutes(max(1, (int) config('leadsync.engageflow_recheck_minutes')))]);
+
+            return 'waiting';
         }
 
         if ($lead->attempt_count >= $maxAttempts) {

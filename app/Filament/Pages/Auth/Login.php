@@ -76,8 +76,15 @@ class Login extends BaseLogin
         $login = trim((string) $data['email']);
 
         // A username may contain "@" too: it is an email only if someone has it as one.
+        // Capital letters don't matter ("sabhiadmin" = "Sabhiadmin"), on any database:
+        // the name is looked up in lower case and the saved spelling is used.
+        $lower = Str::lower($login);
+        $email = User::whereRaw('LOWER(email) = ?', [$lower])->value('email');
+
         return [
-            (User::where('email', $login)->exists() ? 'email' : 'username') => $login,
+            ...($email !== null
+                ? ['email' => $email]
+                : ['username' => User::whereRaw('LOWER(username) = ?', [$lower])->value('username') ?? $login]),
             'password' => $data['password'],
         ];
     }

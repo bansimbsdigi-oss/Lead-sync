@@ -6,12 +6,16 @@ use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class Client extends Model
 {
     /** @use HasFactory<ClientFactory> */
     use HasFactory;
+
+    /** Why a client made without a Pabbly address is on hold. Adding the address releases it. */
+    public const NO_PABBLY_HOLD = 'No Pabbly webhook address is set yet. Add it and the waiting leads are sent.';
 
     protected $fillable = [
         'name',
@@ -60,6 +64,15 @@ class Client extends Model
                 $client->hold_reason = null;
             }
         });
+    }
+
+    /** Has an EngageFlow webhook for this client reached us (since then, if given)? */
+    public function heardFromEngageflow(?Carbon $since = null): bool
+    {
+        return WebhookLog::where('source', WebhookLog::SOURCE_ENGAGEFLOW)
+            ->where('client_id', $this->id)
+            ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
+            ->exists();
     }
 
     public function landingPages(): HasMany

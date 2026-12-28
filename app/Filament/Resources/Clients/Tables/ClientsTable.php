@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Clients\Tables;
 
 use App\Enums\LeadStatus;
+use App\Filament\Actions\DeleteClientAction;
 use App\Models\Client;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -80,7 +81,7 @@ class ClientsTable
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
-                ActionGroup::make(self::switchActions()),
+                ActionGroup::make([...self::switchActions(), DeleteClientAction::make()]),
             ])
             ->emptyStateHeading('No clients yet')
             ->emptyStateDescription('Add a client to get its webhooks and start collecting leads.')

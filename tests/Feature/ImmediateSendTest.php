@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\EngageflowLead;
 use App\Models\LandingPage;
 use App\Models\Lead;
+use App\Models\WebhookLog;
 use App\Notifications\LeadsFailedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -49,6 +50,22 @@ class ImmediateSendTest extends TestCase
     private function signUp(string $email): void
     {
         $this->postJson('/api/webhooks/lp/'.$this->page->lp_key, ['email' => $email])->assertOk();
+    }
+
+    #[Test]
+    public function a_new_lead_is_only_sent_straight_away_once_engageflow_has_sent_data(): void
+    {
+        config(['leadsync.wait_for_engageflow' => true]);
+
+        $this->signUp('first@example.com');
+
+        Http::assertNothingSent();
+        $this->assertSame(LeadStatus::Pending, Lead::sole()->status);
+
+        WebhookLog::create(['source' => WebhookLog::SOURCE_ENGAGEFLOW, 'client_id' => $this->client->id, 'payload' => ['email' => 'other@example.com']]);
+        $this->signUp('second@example.com');
+
+        Http::assertSentCount(1);
     }
 
     #[Test]

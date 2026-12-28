@@ -31,6 +31,8 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <!-- Most tests check matching by the kept "Synced" lead; MatchedLeadDeletionTest covers the default, deleting it. -->
         <env name="LEADSYNC_DELETE_MATCHED_LEADS" value="false"/>
+        <env name="LEADSYNC_WAIT_FOR_ENGAGEFLOW" value="false"/>
+        <env name="LEADSYNC_WAIT_MINUTES" value="5,15,30"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

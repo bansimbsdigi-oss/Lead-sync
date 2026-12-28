@@ -41,7 +41,9 @@ class ClientForm
                         Toggle::make('hold_sends')
                             ->label('Hold Pabbly sends')
                             ->helperText(fn ($record) => $record?->hold_reason
-                                ? 'Put on hold automatically. '.$record->hold_reason.' Turn this off once Pabbly and EngageFlow work again.'
+                                ? ($record->hold_reason === Client::NO_PABBLY_HOLD
+                                    ? $record->hold_reason
+                                    : 'Put on hold automatically. '.$record->hold_reason.' Turn this off once Pabbly and EngageFlow work again.')
                                 : 'For setting up a new client: leads are collected and matched, but nothing is sent '
                                     .'to Pabbly until you turn this off. Then the waiting leads are sent.')
                             ->inline(false),
@@ -49,7 +51,8 @@ class ClientForm
 
                 Section::make('Pabbly')
                     ->icon(Heroicon::OutlinedPaperAirplane)
-                    ->description('Where this client\'s unconfirmed leads are sent. A landing page can override it.')
+                    ->description('Optional for now. Where this client\'s unconfirmed leads are sent. A landing page can override it. '
+                        .'Left empty, the client starts on hold: leads are collected and wait until you add the address.')
                     ->schema([
                         HiddenAttribute::load(TextInput::make('pabbly_webhook_url'))
                             ->label('Pabbly webhook URL')

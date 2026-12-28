@@ -314,6 +314,28 @@ class AdminFixesTest extends TestCase
     }
 
     #[Test]
+    public function capital_letters_in_the_username_or_email_do_not_matter_when_signing_in(): void
+    {
+        auth()->logout();
+        $user = User::factory()->create(['username' => 'Sabhiadmin', 'email' => 'Boss@Example.com', 'password' => 'Right-pass-123']);
+
+        foreach (['sabhiadmin', 'SABHIADMIN', 'boss@example.com'] as $login) {
+            Livewire::test(Login::class)
+                ->fillForm(['email' => $login, 'password' => 'Right-pass-123'])
+                ->call('authenticate')
+                ->assertHasNoFormErrors();
+
+            $this->assertAuthenticatedAs($user);
+            auth()->logout();
+        }
+
+        Livewire::test(Login::class)
+            ->fillForm(['email' => 'sabhiadmin', 'password' => 'wrong'])
+            ->call('authenticate')
+            ->assertHasFormErrors(['email']);
+    }
+
+    #[Test]
     public function sign_in_attempts_are_limited_per_name_whatever_the_address(): void
     {
         auth()->logout();

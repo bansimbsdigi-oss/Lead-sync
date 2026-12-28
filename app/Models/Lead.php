@@ -94,6 +94,22 @@ class Lead extends Model
             ->whereHas('client', fn (Builder $q) => $q->where('is_active', true)->where('hold_sends', false));
     }
 
+    /**
+     * May a try be made, or counted, now? Only once EngageFlow data has reached
+     * us for the client: any data before the first send, and new data since
+     * the latest send after that (see "wait_for_engageflow").
+     */
+    public function engageflowHasSpoken(): bool
+    {
+        if (! config('leadsync.wait_for_engageflow')) {
+            return true;
+        }
+
+        $lastSent = $this->attempt_count > 0 ? $this->syncAttempts()->max('sent_at') : null;
+
+        return (bool) $this->client?->heardFromEngageflow($lastSent ? Carbon::parse($lastSent) : null);
+    }
+
     public function isClosed(): bool
     {
         return $this->status->isClosed();

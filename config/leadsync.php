@@ -52,7 +52,17 @@ return [
     'date_match_hours' => (int) env('LEADSYNC_DATE_MATCH_HOURS', 24),
 
     // Minutes to wait for EngageFlow's confirmation after try 1, 2, 3...
-    'wait_minutes' => [5, 15, 30],
+    // Default: 8 hours each, so the 3 tries are spread over a day.
+    'wait_minutes' => array_values(array_filter(array_map('intval', explode(',', (string) env('LEADSYNC_WAIT_MINUTES', '480,480,480')))))
+        ?: [480, 480, 480],
+
+    // A try is only made, and only counts, once EngageFlow data has reached us
+    // for that client: any data before the first send, and new data since the
+    // latest send after that. Until then the lead waits and is looked at again
+    // every "engageflow_recheck_minutes". So a client whose EngageFlow sends
+    // nothing never has its leads sent 3 times and marked Failed.
+    'wait_for_engageflow' => (bool) env('LEADSYNC_WAIT_FOR_ENGAGEFLOW', true),
+    'engageflow_recheck_minutes' => 15,
 
     /*
     |--------------------------------------------------------------------------

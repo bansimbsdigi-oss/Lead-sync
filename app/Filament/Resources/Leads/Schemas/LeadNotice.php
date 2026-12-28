@@ -47,6 +47,13 @@ class LeadNotice
             return 'Its client is on hold: it is not checked or sent until the hold is released.';
         }
 
+        if (! $lead->engageflowHasSpoken()) {
+            return ($lead->attempt_count
+                ? 'No EngageFlow data has reached Lead Sync since it was last sent.'
+                : 'No EngageFlow data has reached Lead Sync for this client yet.')
+                .' It waits, and no try is counted, until EngageFlow sends data.';
+        }
+
         $when = $lead->next_check_at?->isFuture()
             ? 'Next check: '.$lead->next_check_at->copy()->setTimezone(AlertNotification::timezone())
                 ->format(Schema::make()->getDefaultDateTimeDisplayFormat()).'.'

@@ -190,7 +190,7 @@ tests/Feature/...
 return [
     'max_attempts'      => 3,
     'grace_minutes'     => 5,            // wait for EngageFlow before the first send
-    'wait_minutes'      => [5, 15, 30],  // wait after try 1, 2, 3
+    'wait_minutes'      => [480, 480, 480],  // wait after try 1, 2, 3 (8 hours each); a try only counts once EngageFlow data has arrived
     'pabbly_timeout'    => 15,
     'notify_every_min'  => 15,
 ];

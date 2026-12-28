@@ -294,7 +294,8 @@ class ProcessLpLead implements ShouldQueue
 
             if (! $lead || $lead->isClosed() || $lead->next_check_at?->isFuture()
                 || ! $lead->client?->is_active || $lead->client->hold_sends
-                || $lead->attempt_count >= (int) config('leadsync.max_attempts')) {
+                || $lead->attempt_count >= (int) config('leadsync.max_attempts')
+                || ! $lead->engageflowHasSpoken()) {
                 return null;
             }
 
