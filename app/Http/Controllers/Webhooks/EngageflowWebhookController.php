@@ -71,6 +71,11 @@ class EngageflowWebhookController extends Controller
             'ip' => $request->ip(),
         ]);
 
+        // Kept on the client: the log is pruned, "EngageFlow has posted" must not be.
+        // A plain query: nothing else about the client changes. It must never stop the
+        // webhook itself (during a deploy the column may not be there yet); the log covers it.
+        rescue(fn () => Client::whereKey($client->id)->toBase()->update(['engageflow_last_heard_at' => now()]));
+
         if ($seen) {
             Cache::put($seen, $log->id, now()->addHours($hours));
         }

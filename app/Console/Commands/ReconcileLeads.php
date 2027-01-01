@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Jobs\SendLeadToPabbly;
 use App\Models\Lead;
 use App\Services\LeadMatcher;
+use App\Services\LeadSender;
 use App\Services\SystemHealth;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -16,7 +17,8 @@ use Throwable;
 /**
  * Runs every minute. For each PENDING/SENT lead whose check time has come:
  *   in EngageFlow now?   → SYNCED
- *   no EngageFlow data?  → wait (no try made or counted)
+ *   no Pabbly address?   → wait (no try made or counted)
+ *   no EngageFlow data?  → wait, for a day at most (no try made or counted)
  *   tries left?          → send to Pabbly (again)
  *   no tries left?       → FAILED (Phase 5 sends the alert)
  */
@@ -27,12 +29,17 @@ class ReconcileLeads extends Command
     /** How long a lead stays claimed while its send job waits in the queue. */
     public const CLAIM_MINUTES = 2;
 
+    /** @var array<int, true> clients the team was told about in this run */
+    private array $alertedNoAddress = [];
+
     public function handle(LeadMatcher $matcher, SystemHealth $health): int
     {
+        $this->alertedNoAddress = [];
         $counts = ['synced' => 0, 'sent' => 0, 'failed' => 0, 'waiting' => 0, 'skipped' => 0, 'errors' => 0];
         $maxAttempts = (int) config('leadsync.max_attempts');
 
-        Lead::dueForCheck()->chunkById(200, function ($leads) use ($matcher, $maxAttempts, &$counts) {
+        // Client and page are loaded once per chunk, not once per lead.
+        Lead::dueForCheck()->with('client', 'landingPage')->chunkById(200, function ($leads) use ($matcher, $maxAttempts, &$counts) {
             foreach ($leads as $lead) {
                 // Don't wait for a busy lead (a webhook or a send is on it): next minute.
                 // One lead's error must not stop the run for all the others.
@@ -72,10 +79,20 @@ class ReconcileLeads extends Command
 
     private function check(Lead $lead, LeadMatcher $matcher, int $maxAttempts): string
     {
+        $client = $lead->client;
+        $page = $lead->landingPage;
+
         try {
-            $lead->refresh();
+            // Without the relations: refresh() would query each of them again.
+            $lead->unsetRelations()->refresh();
         } catch (ModelNotFoundException) {
             return 'skipped'; // confirmed and deleted since we picked it
+        }
+
+        $lead->setRelation('client', $client);
+
+        if ($page && $page->id === $lead->landing_page_id) {
+            $lead->setRelation('landingPage', $page); // else it moved to another page: loaded when read
         }
 
         if ($lead->isClosed() || $lead->next_check_at?->isFuture()) {
@@ -88,8 +105,18 @@ class ReconcileLeads extends Command
             return 'synced';
         }
 
+        // Nowhere to send it: it waits for an address instead of using up its
+        // tries. One already out of tries still fails below.
+        if ($lead->attempt_count < $maxAttempts && ! $lead->hasPabblyAddress()) {
+            app(LeadSender::class)->waitForAddress($lead, ! isset($this->alertedNoAddress[$lead->client_id]));
+            $this->alertedNoAddress[$lead->client_id] = true;
+
+            return 'waiting';
+        }
+
         // No EngageFlow data yet (ever, or since the latest send): nothing to
-        // judge the lead by, so no try is made or counted. Looked at again later.
+        // judge the lead by, so no try is made or counted. Looked at again later,
+        // until the wait limit is reached (see Lead::engageflowHasSpoken).
         if (! $lead->engageflowHasSpoken()) {
             $lead->update(['next_check_at' => now()->addMinutes(max(1, (int) config('leadsync.engageflow_recheck_minutes')))]);
 

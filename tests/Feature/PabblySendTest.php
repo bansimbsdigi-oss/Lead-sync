@@ -171,7 +171,7 @@ class PabblySendTest extends TestCase
     }
 
     #[Test]
-    public function a_missing_pabbly_url_raises_the_alert_without_any_http_call(): void
+    public function a_missing_pabbly_url_raises_the_alert_without_any_http_call_or_try(): void
     {
         Http::fake();
         $this->client->update(['pabbly_webhook_url' => null]);
@@ -179,8 +179,8 @@ class PabblySendTest extends TestCase
         $lead = $this->runJob($this->lead());
 
         Http::assertNothingSent();
-        $this->assertSame(1, $lead->attempt_count);
-        $this->assertSame('No Pabbly webhook URL is set for this client or landing page.', SyncAttempt::sole()->error);
+        $this->assertSame(0, $lead->attempt_count);
+        $this->assertDatabaseCount('sync_attempts', 0);
         Event::assertDispatched(PabblyWebhookBroken::class);
     }
 

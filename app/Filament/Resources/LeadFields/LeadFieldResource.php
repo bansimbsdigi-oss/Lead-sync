@@ -16,6 +16,11 @@ use UnitEnum;
 /** The form fields landing pages have sent. Added automatically: rename, merge or delete. */
 class LeadFieldResource extends Resource
 {
+    // "Landing pages", not "Landing Pages": the same spelling as the menu.
+    protected static bool $hasTitleCaseModelLabel = false;
+
+    protected static ?string $pluralModelLabel = 'Lead fields';
+
     protected static ?string $model = LeadField::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedListBullet;

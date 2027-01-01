@@ -2,8 +2,11 @@
 
 namespace App\Notifications\Channels;
 
+use App\Services\PabblyResult;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Throwable;
 
 /**
  * Posts a notification to a Slack "Incoming Webhook" URL.
@@ -21,6 +24,12 @@ class SlackWebhookChannel
             return;
         }
 
-        Http::timeout(10)->post($url, ['text' => $notification->toSlackWebhook($notifiable)])->throw();
+        try {
+            Http::timeout(10)->post($url, ['text' => $notification->toSlackWebhook($notifiable)])->throw();
+        } catch (Throwable $e) {
+            // The webhook URL is a secret and the error repeats it: a new
+            // exception without it (and without the original one attached).
+            throw new RuntimeException(PabblyResult::redact($e->getMessage(), $url));
+        }
     }
 }

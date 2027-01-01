@@ -13,8 +13,7 @@ use Filament\Notifications\Notification;
  * Delete a client: on its row in the list, and on its view and edit pages.
  *
  * Deleting a client deletes all its leads and history for good. Not while it
- * is active with leads still waiting. Switched off, it can go: its name then
- * has to be typed.
+ * is active with leads still waiting. Its name always has to be typed.
  */
 class DeleteClientAction
 {
@@ -28,14 +27,14 @@ class DeleteClientAction
             ->modalDescription(fn (Client $record) => sprintf(
                 'This permanently deletes %s, its %d landing page(s), %d lead(s) (%d still waiting to be sent or confirmed), '
                     .'their send history, synced counts and EngageFlow records. Its webhook addresses stop working. '
-                    .'Webhook logs are kept until they are cleaned up. It cannot be undone. '
+                    .'Webhook logs and Sync history lines (with names, emails and phones) are kept until they are cleaned up. It cannot be undone. '
                     .'To stop it without losing anything, turn it off instead.',
                 $record->name,
                 $record->landingPages()->count(),
                 $record->leads()->count(),
                 self::waitingLeads($record),
             ))
-            ->schema(fn (Client $record) => $record->is_active ? [] : [
+            ->schema(fn (Client $record) => [
                 TextInput::make('confirm_name')
                     ->label("Type the client's name to confirm: {$record->name}")
                     ->required()
@@ -60,6 +59,7 @@ class DeleteClientAction
 
     private static function waitingLeads(Client $client): int
     {
-        return $client->leads()->whereIn('status', LeadStatus::open())->count();
+        // The clients list has already counted them.
+        return $client->getAttributes()['waiting_count'] ?? $client->leads()->whereIn('status', LeadStatus::open())->count();
     }
 }

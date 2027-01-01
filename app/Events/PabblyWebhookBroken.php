@@ -34,6 +34,9 @@ class PabblyWebhookBroken
     /** Tells broken addresses apart without queuing one. */
     public ?string $urlHash = null;
 
+    /** No address is set at all: nothing was sent. Reported less often. */
+    public bool $noAddress = false;
+
     public function __construct(Lead $lead, PabblyResult $result)
     {
         $this->lead = $lead;
@@ -44,6 +47,7 @@ class PabblyWebhookBroken
         $this->landingPageName = $lead->landingPage?->name;
         $this->problem = AlertNotification::safeError($result->summary(), 300);
         $this->urlHash = sha1((string) $result->url);
+        $this->noAddress = $result->url === null;
     }
 
     public function __serialize(): array
@@ -54,6 +58,7 @@ class PabblyWebhookBroken
             'landingPageName' => $this->landingPageName,
             'problem' => $this->problem,
             'urlHash' => $this->urlHash,
+            'noAddress' => $this->noAddress,
         ];
     }
 }

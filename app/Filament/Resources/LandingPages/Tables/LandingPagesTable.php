@@ -4,6 +4,7 @@ namespace App\Filament\Resources\LandingPages\Tables;
 
 use App\Enums\LeadStatus;
 use App\Filament\Resources\LandingPages\LandingPageResource;
+use App\Filament\Support\FiltersAbove;
 use App\Filament\Support\WebhookUrl;
 use App\Models\LandingPage;
 use Filament\Actions\Action;
@@ -13,10 +14,10 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 class LandingPagesTable
 {
@@ -26,22 +27,26 @@ class LandingPagesTable
 
     public static function configure(Table $table, bool $showClient = true): Table
     {
-        return $table
+        // Inside a client's own page the list is that client's already: no picker.
+        return ($showClient ? FiltersAbove::apply($table) : $table)
             ->modifyQueryUsing(fn (Builder $query) => $query->with('client')->withCount([
                 'leads',
                 'leads as failed_count' => fn (Builder $q) => $q->where('status', LeadStatus::Failed),
             ]))
             ->columns(array_values(array_filter([
                 TextColumn::make('name')
-                    ->searchable()
+                    ->searchable(isIndividual: true)
                     ->sortable()
                     ->description(fn ($record) => $record->auto_created ? 'Created automatically from the client webhook: add its list, tag and field mapping' : null),
                 $showClient ? TextColumn::make('client.name')
                     ->label('Client')
-                    ->searchable()
+                    ->searchable(isIndividual: true)
                     ->sortable() : null,
                 TextColumn::make('webhook_url')
                     ->label('Webhook URL')
+                    // The address is built from the key: a whole address or a part of the key finds the page.
+                    ->searchable(query: fn (Builder $query, string $search) => self::whereWebhookMatches($query, $search), isIndividual: true, isGlobal: false)
+                    ->splitIndividualSearchTerms(false)
                     ->state(fn (LandingPage $record) => WebhookUrl::make('webhooks.lp', $record->lp_key))
                     ->limit(40)
                     ->copyable()
@@ -62,10 +67,7 @@ class LandingPagesTable
                     ->icon(fn (bool $state) => $state ? Heroicon::OutlinedCheckCircle : Heroicon::OutlinedPauseCircle),
             ])))
             ->filters(array_values(array_filter([
-                $showClient ? SelectFilter::make('client')
-                    ->relationship('client', 'name')
-                    ->searchable()
-                    ->preload() : null,
+                $showClient ? FiltersAbove::client() : null,
                 TernaryFilter::make('is_active')
                     ->label('Active')
                     ->trueLabel('Active')
@@ -90,6 +92,18 @@ class LandingPagesTable
                     ->label('New landing page')
                     ->url(fn () => LandingPageResource::getUrl('create')),
             ] : []);
+    }
+
+    private static function whereWebhookMatches(Builder $query, string $search): Builder
+    {
+        // The key is the last part of the address, and is letters and numbers only.
+        $key = Str::afterLast(rtrim(trim($search), '/'), '/');
+
+        if (! preg_match('/^[A-Za-z0-9]+$/', $key)) {
+            return $query->whereRaw('1 = 0'); // never "everything"
+        }
+
+        return $query->where($query->qualifyColumn('lp_key'), 'like', "%{$key}%");
     }
 
     /**

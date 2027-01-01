@@ -6,6 +6,9 @@ use App\Enums\LeadStatus;
 use App\Filament\Actions\DeleteLeadActions;
 use App\Filament\Actions\RetryLeadActions;
 use App\Filament\Actions\SendLeadActions;
+use App\Filament\Resources\Leads\LeadResource;
+use App\Filament\Support\FiltersAbove;
+use App\Filament\Support\PeriodFilter;
 use App\Filament\Support\ReceivedBetweenFilter;
 use App\Models\Lead;
 use App\Models\LeadField;
@@ -20,7 +23,7 @@ class LeadsTable
 {
     public static function configure(Table $table): Table
     {
-        return $table
+        return FiltersAbove::apply($table)
             // Without the original submission: it can be large, and the list reloads often.
             ->modifyQueryUsing(fn (Builder $query) => $query
                 ->select(array_map($query->getModel()->qualifyColumn(...), [
@@ -36,22 +39,27 @@ class LeadsTable
                     ->sortable(),
                 // Email under the name; a lead without a name shows it in the name's place.
                 TextColumn::make('name')
-                    ->searchable(['name', 'email'])
+                    ->searchable(['name', 'email'], isIndividual: true)
                     ->description(fn (Lead $record) => $record->email)
                     ->placeholder(fn (Lead $record) => $record->email ?: '-'),
                 TextColumn::make('email')
+                    ->searchable(isIndividual: true, isGlobal: false)
                     ->copyable()
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('phone')
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search) => LeadResource::wherePhoneMatches($query, $search), isIndividual: true)
+                    // The whole term is one number: "+91 - 98765" must not be split into words.
+                    ->splitIndividualSearchTerms(false)
                     ->copyable()
                     ->placeholder('-'),
                 TextColumn::make('client.name')
                     ->label('Client')
+                    ->searchable(isIndividual: true, isGlobal: false)
                     ->sortable(),
                 TextColumn::make('landingPage.name')
                     ->label('Landing page')
+                    ->searchable(isIndividual: true, isGlobal: false)
                     ->placeholder('(deleted)')
                     ->toggleable(),
                 TextColumn::make('status')
@@ -79,18 +87,16 @@ class LeadsTable
             ->columnManagerMaxHeight('24rem')
             ->defaultSort('created_at', 'desc')
             ->filters([
+                FiltersAbove::client(),
+                PeriodFilter::make(),
                 SelectFilter::make('status')
                     ->options(LeadStatus::class)
                     ->multiple(),
-                SelectFilter::make('client')
-                    ->relationship('client', 'name')
-                    ->searchable()
-                    ->preload(),
                 SelectFilter::make('landingPage')
                     ->label('Landing page')
-                    ->relationship('landingPage', 'name')
-                    ->searchable()
-                    ->preload(),
+                    ->attribute('landing_page_id')
+                    ->options(fn () => LeadResource::landingPageOptions())
+                    ->searchable(),
                 ReceivedBetweenFilter::make(),
             ])
             // Paused while a pop-up is open, so it isn't redrawn under the reader.

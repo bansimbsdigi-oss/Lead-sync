@@ -18,6 +18,11 @@ use UnitEnum;
 /** Every raw webhook received, for debugging field mapping and EngageFlow payloads. Read-only. */
 class WebhookLogResource extends Resource
 {
+    // "Landing pages", not "Landing Pages": the same spelling as the menu.
+    protected static bool $hasTitleCaseModelLabel = false;
+
+    protected static ?string $pluralModelLabel = 'Webhook logs';
+
     protected static ?string $model = WebhookLog::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedInboxArrowDown;

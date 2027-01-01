@@ -23,8 +23,10 @@ class PabblyWebhookBrokenNotification extends AlertNotification
         return [
             'Client: '.$this->client->name.($this->landingPageName ? ' (landing page: '.self::neutraliseLinks($this->landingPageName).')' : ''),
             'Problem: '.self::safeError($this->problem, 300),
-            'Until it is fixed, this client\'s leads cannot reach EngageFlow. They keep being retried (up to '
-                .config('leadsync.max_attempts').' tries each), so fix the Pabbly URL in the client or landing page settings soon.',
+            str_starts_with($this->problem, 'No Pabbly webhook URL')
+                ? 'These leads wait, with no try used, until a Pabbly URL is added in the client or landing page settings.'
+                : 'Until it is fixed, this client\'s leads cannot reach EngageFlow. They keep being retried (up to '
+                    .config('leadsync.max_attempts').' tries each), so fix the Pabbly URL in the client or landing page settings soon.',
         ];
     }
 }

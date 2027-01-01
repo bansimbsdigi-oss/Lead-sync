@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\LeadEventType;
 use App\Enums\LeadStatus;
 use App\Services\LeadMatcher;
+use App\Services\LeadSender;
 use Database\Factories\LeadFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -32,6 +33,7 @@ class Lead extends Model
         'attempt_count',
         'first_sent_at',
         'next_check_at',
+        'wait_restarted_at',
         'engageflow_id',
         'synced_at',
         'notified_at',
@@ -46,6 +48,7 @@ class Lead extends Model
             'attempt_count' => 'integer',
             'first_sent_at' => 'datetime',
             'next_check_at' => 'datetime',
+            'wait_restarted_at' => 'datetime',
             'synced_at' => 'datetime',
             'notified_at' => 'datetime',
         ];
@@ -95,9 +98,14 @@ class Lead extends Model
     }
 
     /**
-     * May a try be made, or counted, now? Only once EngageFlow data has reached
-     * us for the client: any data before the first send, and new data since
-     * the latest send after that (see "wait_for_engageflow").
+     * May a try be made, or counted, now? Normally only once EngageFlow data has
+     * reached us for the client: any data before the first send, and new data
+     * since the latest send after that (see "wait_for_engageflow").
+     *
+     * The wait has a limit ("engageflow_max_wait_hours"), counted from the
+     * sign-up or retry before the first send, and from when the next try is due
+     * after that. After a send Pabbly did not accept there is no wait at all:
+     * EngageFlow has nothing to report.
      */
     public function engageflowHasSpoken(): bool
     {
@@ -105,9 +113,26 @@ class Lead extends Model
             return true;
         }
 
-        $lastSent = $this->attempt_count > 0 ? $this->syncAttempts()->max('sent_at') : null;
+        $last = $this->attempt_count > 0
+            ? $this->syncAttempts()->latest('sent_at')->latest('id')->first(['sent_at', 'error'])
+            : null;
 
-        return (bool) $this->client?->heardFromEngageflow($lastSent ? Carbon::parse($lastSent) : null);
+        // Every send that Pabbly did not accept has its error recorded.
+        if ($last?->error !== null) {
+            return true;
+        }
+
+        if ($this->client?->heardFromEngageflow($last?->sent_at)) {
+            return true;
+        }
+
+        $waitingSince = $last
+            ? $last->sent_at->copy()->addMinutes(LeadSender::waitMinutes($this->attempt_count))
+            : ($this->wait_restarted_at ?? $this->created_at ?? now())->copy();
+
+        $hours = (int) config('leadsync.engageflow_max_wait_hours');
+
+        return $waitingSince->addHours($hours > 0 ? $hours : 24)->lte(now());
     }
 
     public function isClosed(): bool
@@ -220,6 +245,17 @@ class Lead extends Model
 
             LeadEvent::record($this, LeadEventType::Failed, "Gave up after {$this->attempt_count} tries: EngageFlow did not confirm it");
         });
+    }
+
+    /**
+     * Is there an address to send this lead to: its landing page's own, or its
+     * client's? Reads no secret (one that can't be decrypted still counts:
+     * that is a different problem).
+     */
+    public function hasPabblyAddress(): bool
+    {
+        return filled($this->landingPage?->getAttributes()['pabbly_webhook_url'] ?? null)
+            || filled($this->client?->getAttributes()['pabbly_webhook_url'] ?? null);
     }
 
     /** The Pabbly URL to send this lead to: its LP's, otherwise its client's. */

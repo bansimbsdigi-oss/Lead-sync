@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use IntlChar;
+
 /**
  * Cleans lead fields so leads from landing pages and from EngageFlow
  * can be compared fairly.
@@ -35,7 +37,7 @@ class LeadNormalizer
             return null;
         }
 
-        $email = strtolower(trim((string) $value));
+        $email = strtolower(trim($this->visible((string) $value)));
 
         // 254 is the longest valid address (and fits the 255 column on MySQL).
         return strlen($email) <= 254 && filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
@@ -43,7 +45,8 @@ class LeadNormalizer
 
     /**
      * Digits only, always with a country code, e.g. "+91 98765-43210" => "919876543210".
-     * Null if too short to be a phone number.
+     * Null if too short to be a phone number. Of several numbers in one field
+     * ("98765 43210 / 91234 56780"), the first usable one.
      */
     public function phone(mixed $value): ?string
     {
@@ -51,8 +54,66 @@ class LeadNormalizer
             return null;
         }
 
+        $value = trim($this->asciiDigits($this->visible((string) $value)));
+
+        // The whole value first: "+91 98765/43210" is one number.
+        if (($phone = $this->oneNumber($value)) !== null) {
+            return $phone;
+        }
+
+        $parts = preg_split('~\s*(?:[/,;|&\r\n]|\bor\b)\s*~i', $value, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        foreach (count($parts) > 1 ? $parts : [] as $part) {
+            // Only a whole number on its own, not a piece of one.
+            if (($phone = $this->oneNumber($part)) !== null && $this->standsAlone($part, $phone)) {
+                return $phone;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Is one part of a split value a phone number by itself? Ours must be the
+     * local length, with or without the country code; another country's needs
+     * its "+" or "00". So "1990 9876543210" out of a date is not one.
+     */
+    private function standsAlone(string $part, string $phone): bool
+    {
+        $countryCode = (string) $this->setting('default_country_code', '91');
+
+        if (str_starts_with($phone, $countryCode)) {
+            $local = substr($phone, strlen($countryCode));
+
+            // Indian mobiles start with 6-9: "1990 411001" (a year and a pincode) is not one.
+            return strlen($local) === (int) $this->setting('local_phone_length', 10)
+                && ($countryCode !== '91' || preg_match('/^[6-9]/', $local) === 1);
+        }
+
+        return $this->isInternational($part);
+    }
+
+    /** Without invisible characters (zero width, direction marks); odd spaces made plain. */
+    private function visible(string $value): string
+    {
+        // Null for text that isn't valid UTF-8: left as it is.
+        return preg_replace(['/\p{Cf}+/u', '/\p{Z}/u'], ['', ' '], $value) ?? $value;
+    }
+
+    /** Digits of other scripts ("९८७६५") as 0-9. */
+    private function asciiDigits(string $value): string
+    {
+        return preg_replace_callback(
+            '/(?![0-9])\p{Nd}/u',
+            fn (array $m) => (string) IntlChar::charDigitValue($m[0]),
+            $value,
+        ) ?? $value;
+    }
+
+    private function oneNumber(string $value): ?string
+    {
         // An extension isn't part of the number: "98765 43210 ext 12".
-        $value = $this->withoutExtension((string) $value);
+        $value = $this->withoutExtension($value);
 
         // Typed with "+" or "00": the number already carries its country code.
         $international = $this->isInternational($value);

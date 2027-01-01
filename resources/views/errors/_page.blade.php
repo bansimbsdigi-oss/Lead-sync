@@ -15,7 +15,7 @@
         .code { margin: 1.5rem 0 0; font-size: 4.5rem; line-height: 1; font-weight: 800; letter-spacing: -0.05em; background: linear-gradient(135deg, #2dd4bf, #0f766e); -webkit-background-clip: text; background-clip: text; color: transparent; }
         h1 { margin: 0.75rem 0 0.5rem; font-size: 1.375rem; font-weight: 800; letter-spacing: -0.02em; }
         p { line-height: 1.55; color: #57534e; }
-        a { display: inline-block; margin-top: 1rem; padding: 0.7rem 1.4rem; border-radius: 0.75rem; background: linear-gradient(135deg, #14b8a6, #0f766e); color: #fff; text-decoration: none; font-weight: 700; box-shadow: 0 8px 18px -8px rgb(13 148 136 / 0.7); transition: transform 0.18s; }
+        a { display: inline-block; margin-top: 1rem; padding: 0.7rem 1.4rem; border-radius: 0.75rem; background: linear-gradient(135deg, #0f766e, #115e59); color: #fff; text-decoration: none; font-weight: 700; box-shadow: 0 8px 18px -8px rgb(13 148 136 / 0.7); transition: transform 0.18s; }
         a:hover { transform: translateY(-2px); }
         @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { main { animation: none; } a { transition: none; } }

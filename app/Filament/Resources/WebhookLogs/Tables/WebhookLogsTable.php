@@ -4,6 +4,8 @@ namespace App\Filament\Resources\WebhookLogs\Tables;
 
 use App\Enums\WebhookSource;
 use App\Filament\Resources\WebhookLogs\WebhookLogResource;
+use App\Filament\Support\FiltersAbove;
+use App\Filament\Support\PeriodFilter;
 use App\Filament\Support\ReceivedBetweenFilter;
 use App\Models\WebhookLog;
 use Filament\Actions\ViewAction;
@@ -20,7 +22,7 @@ class WebhookLogsTable
 {
     public static function configure(Table $table): Table
     {
-        return $table
+        return FiltersAbove::apply($table)
             // Without the body and headers: they can be large, and the list reloads often.
             ->modifyQueryUsing(fn (Builder $query) => $query
                 ->select(array_map($query->getModel()->qualifyColumn(...), [
@@ -40,29 +42,38 @@ class WebhookLogsTable
                     ->icon(fn (string $state) => WebhookSource::tryFrom($state)?->getIcon()),
                 TextColumn::make('client.name')
                     ->label('Client')
+                    ->searchable(isIndividual: true, isGlobal: false)
                     ->placeholder('-'),
                 TextColumn::make('landingPage.name')
                     ->label('Landing page')
+                    ->searchable(isIndividual: true, isGlobal: false)
                     ->placeholder('-'),
                 IconColumn::make('processed')
                     ->label('Processed')
                     ->state(fn (WebhookLog $record) => filled($record->processed_at))
                     ->boolean(),
                 TextColumn::make('error')
-                    ->searchable()
+                    ->searchable(isIndividual: true)
                     ->limit(60)
                     ->tooltip(fn (WebhookLog $record) => $record->error)
                     ->placeholder('-')
                     ->color('danger'),
                 TextColumn::make('ip')
                     ->label('IP')
-                    ->searchable()
+                    ->searchable(isIndividual: true)
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
+                FiltersAbove::client(),
+                PeriodFilter::make(),
                 SelectFilter::make('source')->options(WebhookSource::class),
-                SelectFilter::make('client')->relationship('client', 'name')->searchable()->preload(),
+                TernaryFilter::make('processed')
+                    ->label('Processed')
+                    ->queries(
+                        true: fn (Builder $q) => $q->whereNotNull('processed_at'),
+                        false: fn (Builder $q) => $q->whereNull('processed_at'),
+                    ),
                 TernaryFilter::make('has_error')
                     ->label('Has a problem')
                     ->queries(
@@ -75,7 +86,6 @@ class WebhookLogsTable
                     ->query(fn (Builder $query) => WebhookLogResource::needsALook($query)),
                 ReceivedBetweenFilter::make(),
             ])
-            ->persistFiltersInSession()
             // Paused while a pop-up is open, so it isn't redrawn under the reader.
             ->poll(fn ($livewire) => filled($livewire->mountedActions) ? null : '30s')
             ->emptyStateHeading('No webhooks to show')

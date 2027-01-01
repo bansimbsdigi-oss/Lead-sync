@@ -46,6 +46,36 @@ class LandingPage extends Model
 
     protected static function booted(): void
     {
+        // Keeps the client's "no Pabbly address" hold in step with its pages.
+        static::saved(function (LandingPage $page) {
+            // The client as stored now, not a copy loaded before.
+            $client = $page->client()->first();
+
+            if ($client && filled($page->attributes['pabbly_webhook_url'] ?? null)) {
+                // On hold only because nothing had an address: now this page has one.
+                if ($client->hold_reason === Client::NO_PABBLY_HOLD) {
+                    $client->update(['hold_sends' => false]);
+                }
+            } else {
+                $client?->holdIfNoPabblyAddress();
+            }
+
+            // Moved to another client: the old one may be left with nowhere to send.
+            $previous = $page->getOriginal('client_id');
+
+            if ($previous && $previous !== $page->client_id) {
+                Client::find($previous)?->holdIfNoPabblyAddress();
+            }
+
+            if ($client && $page->relationLoaded('client')) {
+                $page->setRelation('client', $client);
+            }
+        });
+
+        static::deleted(function (LandingPage $page) {
+            $page->client()->first()?->holdIfNoPabblyAddress();
+        });
+
         static::creating(function (LandingPage $page) {
             $page->lp_key ??= Str::random(40);
         });

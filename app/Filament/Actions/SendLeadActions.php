@@ -10,6 +10,7 @@ use Filament\Actions\BulkAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
+use Livewire\Component;
 
 /** "Send to Pabbly now" for a failed lead, and for many selected leads. */
 class SendLeadActions
@@ -17,8 +18,8 @@ class SendLeadActions
     private const DESCRIPTION = 'The lead is sent to Pabbly right now, without waiting. It then shows as Sent '
         .'and waits for EngageFlow to confirm it as usual.';
 
-    /** Sending many leads stops after this many seconds, before the page times out. */
-    private const BULK_SECONDS = 20;
+    /** Working through many leads stops after this many seconds, before the page times out. */
+    public const BULK_SECONDS = 20;
 
     public static function single(): Action
     {
@@ -30,8 +31,9 @@ class SendLeadActions
             ->requiresConfirmation()
             ->modalHeading('Send this lead to Pabbly now?')
             ->modalDescription(self::DESCRIPTION)
-            ->action(function (Lead $record, LeadSender $sender) {
+            ->action(function (Lead $record, LeadSender $sender, Component $livewire) {
                 $outcome = $sender->sendByHand($record, auth()->user());
+                $livewire->dispatch('refresh-sidebar'); // the "Failed" badge in the menu
 
                 Notification::make()->title($outcome['title'])
                     ->body($outcome['body'])
@@ -50,7 +52,7 @@ class SendLeadActions
             ->modalHeading('Send the selected leads to Pabbly now?')
             ->modalDescription(self::DESCRIPTION.' Only failed leads are sent; others are skipped.')
             ->deselectRecordsAfterCompletion()
-            ->action(function (Collection $records, LeadSender $sender) {
+            ->action(function (Collection $records, LeadSender $sender, Component $livewire) {
                 $failed = $records->filter(fn (Lead $lead) => $lead->status === LeadStatus::Failed);
                 $started = now();
                 $sent = $tried = 0;
@@ -71,13 +73,15 @@ class SendLeadActions
                     }
                 }
 
+                $livewire->dispatch('refresh-sidebar');
+
                 $skipped = $records->count() - $failed->count();
                 $left = $failed->count() - $tried;
 
                 $notes = array_filter([
                     $problems ? count($problems).' not accepted: '.implode(' ', array_slice(array_unique($problems), 0, 3)) : null,
                     $skipped ? "{$skipped} skipped (not failed)." : null,
-                    $left ? "{$left} not sent yet, to keep the page from timing out: select them and send again." : null,
+                    $left ? self::leftNote($left, 'sent', 'send') : null,
                 ]);
 
                 Notification::make()->title("Pabbly accepted {$sent} lead(s)")
@@ -85,5 +89,11 @@ class SendLeadActions
                     ->status($problems || $left ? 'warning' : 'success')
                     ->send();
             });
+    }
+
+    /** What to say about the leads a bulk action did not get to. */
+    public static function leftNote(int $left, string $done, string $do): string
+    {
+        return "{$left} not {$done} yet, to keep the page from timing out: select them and {$do} again.";
     }
 }

@@ -48,7 +48,8 @@ return [
     // ...and dated no more than this many hours after the sign-up, or after the
     // latest send to Pabbly if that is later. The date is EngageFlow's own (see
     // "date_keys"), or when its webhook reached us if it sends none.
-    // 0 = no upper limit.
+    // 0 = no upper limit. With "wait_for_engageflow" on, it is never less than
+    // the longest "wait_minutes" plus "engageflow_max_wait_hours".
     'date_match_hours' => (int) env('LEADSYNC_DATE_MATCH_HOURS', 24),
 
     // Minutes to wait for EngageFlow's confirmation after try 1, 2, 3...
@@ -59,10 +60,14 @@ return [
     // A try is only made, and only counts, once EngageFlow data has reached us
     // for that client: any data before the first send, and new data since the
     // latest send after that. Until then the lead waits and is looked at again
-    // every "engageflow_recheck_minutes". So a client whose EngageFlow sends
-    // nothing never has its leads sent 3 times and marked Failed.
+    // every "engageflow_recheck_minutes", for "engageflow_max_wait_hours" at
+    // most. After a send Pabbly did not accept there is nothing to wait for.
     'wait_for_engageflow' => (bool) env('LEADSYNC_WAIT_FOR_ENGAGEFLOW', true),
     'engageflow_recheck_minutes' => 15,
+    // The longest wait for that data: from the sign-up (or a retry) before the
+    // first send, and from when the next try is due after a send. Then the lead
+    // is sent, or marked Failed, without it. 0 or less = 24 (there is no "no limit").
+    'engageflow_max_wait_hours' => (int) env('LEADSYNC_ENGAGEFLOW_MAX_WAIT_HOURS', 24),
 
     /*
     |--------------------------------------------------------------------------
@@ -297,6 +302,9 @@ return [
 
         // A broken Pabbly webhook is reported at most once per client per this many minutes.
         'broken_webhook_cooldown_minutes' => 60,
+
+        // The same for "no Pabbly webhook address is set", which lasts until one is added.
+        'no_address_cooldown_minutes' => (int) env('LEADSYNC_NO_ADDRESS_COOLDOWN_MINUTES', 1440),
 
         // Health check: alert if a client got landing page leads but no EngageFlow
         // webhook for this many hours (EngageFlow's webhook may be switched off).

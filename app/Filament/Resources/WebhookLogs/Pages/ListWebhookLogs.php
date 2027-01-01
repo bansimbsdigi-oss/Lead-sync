@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\WebhookLogs\Pages;
 
 use App\Filament\Resources\WebhookLogs\WebhookLogResource;
+use App\Filament\Support\IgnoresBadTableInput;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ListWebhookLogs extends ListRecords
 {
+    use IgnoresBadTableInput;
+
     protected static string $resource = WebhookLogResource::class;
 
     /** @return array<string, Tab> */

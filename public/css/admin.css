@@ -180,13 +180,30 @@
 }
 
 .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
-    background: linear-gradient(90deg, #0f766e 0%, #14b8a6 100%);
+    /* White text needs 4.5:1: nothing lighter than #0f766e. */
+    background: linear-gradient(90deg, #0f766e 0%, #115e59 100%);
     transform: none;
 }
 
 .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label,
 .fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-icon {
     color: #fff;
+}
+
+/* Keyboard focus: a ring, also on the active item (its gradient hides the background change). */
+.fi-sidebar .fi-sidebar-item-btn:focus-visible,
+.fi-sidebar .fi-sidebar-group-btn:focus-visible,
+.fi-tabs-item:focus-visible {
+    outline: 2px solid #5eead4;
+    outline-offset: 2px;
+}
+
+.fi-tabs-item:focus-visible {
+    outline-color: #0f766e;
+}
+
+.dark .fi-tabs-item:focus-visible {
+    outline-color: #5eead4;
 }
 
 /* ---------- Page heading ---------- */
@@ -212,7 +229,6 @@
 .fi-section,
 .fi-ta-ctn,
 .fi-wi-stats-overview-stat,
-.fi-fo-tabs,
 .fi-sc-tabs {
     border-radius: var(--ls-radius);
     --tw-shadow: var(--ls-card-shadow);
@@ -268,6 +284,24 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* A card whose value is words ("Not running"), not a number. */
+.fi-wi-stats-overview-stat.ls-stat-text .fi-wi-stats-overview-stat-value {
+    font-size: 1.375rem;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+}
+
+/* A card that reports a problem: full red bar instead of the teal one. */
+.fi-wi-stats-overview-stat.ls-stat-bad::before {
+    background: linear-gradient(180deg, #f87171, #dc2626);
+    transform: scaleY(1);
+}
+
+.fi-wi-stats-overview-stat.ls-stat-warn::before {
+    background: linear-gradient(180deg, #fbbf24, #d97706);
+    transform: scaleY(1);
+}
+
 /* ---------- Tables ---------- */
 
 .fi-ta-header-cell {
@@ -320,7 +354,7 @@
 
 .fi-btn.fi-color-primary:not(.fi-outlined),
 .fi-btn.fi-color-primary:not(.fi-outlined):hover {
-    background-image: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
+    background-image: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
     color: #fff;
     filter: drop-shadow(0 6px 10px rgb(13 148 136 / 0.35));
 }
@@ -346,6 +380,16 @@
     border-radius: 999px;
     padding-inline: 0.6rem;
     font-weight: 700;
+}
+
+/* Phones: row actions big enough for a finger. */
+@media (max-width: 640px) {
+    .fi-ta-actions .fi-link,
+    .fi-ta-actions .fi-icon-btn {
+        min-height: 2.5rem;
+        min-width: 2.5rem;
+        justify-content: center;
+    }
 }
 
 /* ---------- Forms ---------- */
@@ -378,7 +422,7 @@
 }
 
 .fi-tabs-item.fi-active {
-    background: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
+    background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
 }
 
 .fi-tabs-item.fi-active .fi-tabs-item-label,
@@ -429,7 +473,7 @@
 .fi-simple-main {
     border-radius: 1.75rem;
     --tw-shadow: 0 40px 80px -40px rgb(28 25 23 / 0.45);
-    animation: ls-pop 0.5s var(--ls-ease) both;
+    animation: ls-pop 0.5s var(--ls-ease) backwards;
 }
 
 .fi-simple-header-heading {
@@ -439,6 +483,11 @@
 
 /* ---------- Motion ---------- */
 
+/*
+ * "backwards", never "both": an animation that stays applied keeps a transform
+ * on the element, and a transformed element traps the pop-ups inside it (they
+ * are position: fixed) and cancels hover transforms.
+ */
 @keyframes ls-rise {
     from {
         opacity: 0;
@@ -465,7 +514,7 @@
 
 .fi-header,
 .fi-page-content {
-    animation: ls-rise 0.45s var(--ls-ease) both;
+    animation: ls-rise 0.45s var(--ls-ease) backwards;
 }
 
 .fi-page-content {
@@ -473,7 +522,7 @@
 }
 
 .fi-wi-stats-overview-stat {
-    animation: ls-rise 0.45s var(--ls-ease) both;
+    animation: ls-rise 0.45s var(--ls-ease) backwards;
 }
 
 .fi-wi-stats-overview-stat:nth-child(2) {
@@ -506,4 +555,70 @@
     .fi-sidebar .fi-sidebar-item-btn:hover {
         transform: none;
     }
+}
+
+/* ---------- Filter bar above the lists ----------
+   Client picker, quick date buttons, then "Advanced filter". */
+/* The search box is in the filter row, so the table's own one is hidden. */
+.fi-ta-ctn:has(.ls-filter-search) .fi-ta-header-toolbar .fi-ta-search-field {
+    display: none;
+}
+
+.fi-ta-filters .fi-fo-toggle-buttons.fi-btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 12px;
+    background: rgba(28, 25, 23, 0.06);
+    box-shadow: none;
+}
+
+.fi-ta-filters .fi-fo-toggle-buttons .fi-btn-group-btn,
+.fi-ta-filters .fi-fo-toggle-buttons .fi-btn-group-btn:hover {
+    background: transparent;
+    background-image: none;
+    box-shadow: none;
+    flex: none;
+    border-radius: 8px;
+    color: #57534e;
+    font-weight: 500;
+    transform: none;
+}
+
+.fi-ta-filters .fi-fo-toggle-buttons .fi-btn-group-btn:hover {
+    color: #1c1917;
+}
+
+.fi-ta-filters .fi-fo-toggle-buttons .fi-btn-group-btn[aria-pressed="true"] {
+    background: #fff;
+    color: #0f766e;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.12);
+}
+
+.fi-ta-filters .fi-fo-toggle-buttons .fi-btn-group-btn:focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: 1px;
+}
+
+.dark .fi-ta-filters .fi-fo-toggle-buttons.fi-btn-group {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.dark .fi-ta-filters .fi-fo-toggle-buttons .fi-btn-group-btn,
+.dark .fi-ta-filters .fi-fo-toggle-buttons .fi-btn-group-btn:hover {
+    color: #a8a29e;
+}
+
+.dark .fi-ta-filters .fi-fo-toggle-buttons .fi-btn-group-btn:hover {
+    color: #fafaf9;
+}
+
+.dark .fi-ta-filters .fi-fo-toggle-buttons .fi-btn-group-btn[aria-pressed="true"] {
+    background: rgba(45, 212, 191, 0.14);
+    color: #5eead4;
+    box-shadow: none;
 }

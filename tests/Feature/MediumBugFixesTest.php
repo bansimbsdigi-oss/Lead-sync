@@ -438,8 +438,10 @@ class MediumBugFixesTest extends TestCase
 
         Livewire::test(EditClient::class, ['record' => $this->client->getRouteKey()])
             ->mountAction('delete')
-            ->assertMountedActionModalSee(['1 lead(s)', 'cannot be undone'])
-            ->callMountedAction();
+            ->assertMountedActionModalSee(['1 lead(s)', 'cannot be undone', 'Sync history']);
+
+        Livewire::test(EditClient::class, ['record' => $this->client->getRouteKey()])
+            ->callAction('delete', ['confirm_name' => $this->client->name]);
 
         $this->assertModelMissing($this->client);
     }

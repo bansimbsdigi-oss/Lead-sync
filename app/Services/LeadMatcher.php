@@ -77,6 +77,16 @@ class LeadMatcher
         $phones = $this->detailsOf($lead, 'phone');
         $sameEmail = fn (Builder $q) => $q->where(fn (Builder $q) => $q->whereNull('email')->orWhereIn('email', $emails));
 
+        // Most waiting leads have no contact at all: one query says so, before
+        // the date rules below (several queries for each). All three rules need
+        // one of these, so nothing is missed.
+        if (! EngageflowLead::query()
+            ->where('client_id', $lead->client_id)
+            ->where(fn (Builder $q) => $q->where('lead_ref', $lead->id)->orWhereIn('email', $emails)->orWhereIn('phone', $phones))
+            ->exists()) {
+            return null;
+        }
+
         // By lead_ref or phone only if EngageFlow's contact has no email, or one
         // of ours: a different email is a different person.
         return $base(byRef: true)->where('lead_ref', $lead->id)->when($emails, $sameEmail)->first()
@@ -287,7 +297,7 @@ class LeadMatcher
             : ($firstSent ? $signedUp->min($firstSent) : $signedUp)->copy()->subSeconds($early)
                 ->max($signedUp->copy()->subMinutes((int) config('leadsync.confirmation_lookback_minutes')));
 
-        $hours = (int) config('leadsync.date_match_hours');
+        $hours = $this->matchHours();
         // Not first_sent_at: a manual Retry leaves it at the old time.
         $sent = $lead->syncAttempts()->max('sent_at');
         $from = $sent ? $signedUp->max(Carbon::parse($sent)) : $signedUp;
@@ -298,6 +308,24 @@ class LeadMatcher
         }
 
         return [$since, $until];
+    }
+
+    /**
+     * "date_match_hours", but never less than a lead can be left waiting after
+     * an accepted send (the wait after the try, then the wait for EngageFlow
+     * data): a confirmation arriving then must not be refused. 0 = no limit.
+     */
+    private function matchHours(): int
+    {
+        $hours = (int) config('leadsync.date_match_hours');
+
+        if ($hours <= 0 || ! config('leadsync.wait_for_engageflow')) {
+            return $hours;
+        }
+
+        $maxWait = (int) config('leadsync.engageflow_max_wait_hours');
+
+        return max($hours, (int) ceil(max((array) config('leadsync.wait_minutes')) / 60) + ($maxWait > 0 ? $maxWait : 24));
     }
 
     /**

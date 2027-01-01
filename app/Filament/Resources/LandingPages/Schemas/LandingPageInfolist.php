@@ -58,6 +58,7 @@ class LandingPageInfolist
                             }),
                         TextEntry::make('list')->placeholder('-'),
                         TextEntry::make('tag')->placeholder('-'),
+                        TextEntry::make('campaign')->placeholder('-'),
                         KeyValueEntry::make('field_mapping')
                             ->label('Field mapping')
                             ->keyLabel('Form field')

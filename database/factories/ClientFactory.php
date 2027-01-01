@@ -19,6 +19,8 @@ class ClientFactory extends Factory
             'notify_channel' => 'mail',
             'notify_to' => fake()->safeEmail(),
             'is_active' => true,
+            // Set, so a test's client without an address isn't put on hold by itself.
+            'hold_sends' => false,
         ];
     }
 }

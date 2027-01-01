@@ -31,6 +31,7 @@ class LatestFailedLeads extends TableWidget
                     ->limit(5)
             )
             ->paginated(false)
+            ->poll('30s')
             ->columns([
                 TextColumn::make('lead')
                     ->state(fn (Lead $record) => $record->name ?: $record->email ?: $record->phone ?: 'No name')

@@ -45,7 +45,8 @@ enum LeadStatus: string implements HasColor, HasDescription, HasIcon, HasLabel
 
     public function getLabel(): string
     {
-        return ucfirst($this->value);
+        // "Waiting" everywhere in the UI; the stored value stays "pending".
+        return $this === self::Pending ? 'Waiting' : ucfirst($this->value);
     }
 
     public function getColor(): string

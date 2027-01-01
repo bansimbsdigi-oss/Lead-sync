@@ -134,7 +134,7 @@ class UiLeadsTest extends TestCase
             $this->assertCount(1, $results, $search);
             $result = $results->first();
             $this->assertSame('Meera Iyer', $result->title);
-            $this->assertSame(['Client' => 'Coach Ravi', 'Status' => 'Pending'], $result->details);
+            $this->assertSame(['Client' => 'Coach Ravi', 'Status' => 'Waiting'], $result->details);
             $this->assertStringEndsWith("/admin/leads/{$lead->id}", $result->url);
             $this->assertStringNotContainsString('SECRET', json_encode([$result->details, $result->url]));
         }

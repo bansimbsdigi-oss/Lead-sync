@@ -38,6 +38,7 @@ class LeadRetrier
                     'status' => LeadStatus::Pending,
                     'attempt_count' => 0,
                     'next_check_at' => now(), // picked up by the next leads:reconcile run
+                    'wait_restarted_at' => now(), // the wait for EngageFlow starts over
                     'notified_at' => null,
                 ]);
 

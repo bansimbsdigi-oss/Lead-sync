@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LeadFields\Tables;
 
+use App\Filament\Support\ReceivedBetweenFilter;
 use App\Jobs\MergeLeadField;
 use App\Models\Lead;
 use App\Models\LeadField;
@@ -14,6 +15,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -24,16 +26,16 @@ class LeadFieldsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('mergedInto'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('mergedInto')->withExists('mergedFrom'))
             // Follow a merge that is still running.
             ->poll(fn ($livewire) => filled($livewire->mountedActions) || ! LeadField::where('merging', true)->exists() ? null : '10s')
             ->columns([
                 TextColumn::make('label')
                     ->label('Name')
-                    ->searchable()
+                    ->searchable(isIndividual: true)
                     ->sortable(),
                 TextColumn::make('key')
-                    ->searchable()
+                    ->searchable(isIndividual: true)
                     ->sortable(),
                 TextColumn::make('used_as')
                     ->label('Used as')
@@ -46,6 +48,15 @@ class LeadFieldsTable
                     ->date()
                     ->sinceTooltip()
                     ->sortable(),
+            ])
+            ->filters([
+                TernaryFilter::make('merged')
+                    ->label('Used as another field')
+                    ->queries(
+                        true: fn (Builder $q) => $q->whereNotNull('merged_into_id'),
+                        false: fn (Builder $q) => $q->whereNull('merged_into_id'),
+                    ),
+                ReceivedBetweenFilter::make('Created'),
             ])
             ->defaultSort('label')
             ->recordActions([
@@ -79,6 +90,7 @@ class LeadFieldsTable
             ->visible(fn (LeadField $record) => ! $record->merging)
             ->requiresConfirmation()
             ->modalHeading(fn (LeadField $record) => "Merge {$record->label}")
+            ->modalDescription('Pick the field its values move to.')
             ->modalSubmitActionLabel('Merge')
             ->schema(fn (LeadField $record) => [
                 Select::make('target_id')

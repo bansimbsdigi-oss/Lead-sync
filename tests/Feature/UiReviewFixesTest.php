@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LeadEventType;
 use App\Enums\LeadStatus;
 use App\Filament\Resources\Clients\Pages\ViewClient;
 use App\Filament\Resources\LandingPages\Pages\ViewLandingPage;
@@ -14,6 +15,7 @@ use App\Filament\Widgets\LeadStatsOverview;
 use App\Models\Client;
 use App\Models\LandingPage;
 use App\Models\Lead;
+use App\Models\LeadEvent;
 use App\Models\User;
 use App\Models\WebhookLog;
 use Filament\Support\Enums\Width;
@@ -99,8 +101,11 @@ class UiReviewFixesTest extends TestCase
     public function leads_today_counts_the_teams_day(): void
     {
         config(['leadsync.delete_matched_leads' => false]);
-        $this->lead(['created_at' => '2026-12-19 18:30:00']); // 00:00 on the 20th in India
-        $this->lead(['created_at' => '2026-12-19 18:29:59']);
+        $this->travelTo('2026-12-19 18:29:59');
+        LeadEvent::record($this->lead(), LeadEventType::Received);
+        $this->travelTo('2026-12-19 18:30:00'); // 00:00 on the 20th in India
+        LeadEvent::record($this->lead(), LeadEventType::Received);
+        $this->travelTo('2026-12-20 12:00:00');
 
         $this->assertSame(1, $this->stats()['Leads today']['value']);
     }

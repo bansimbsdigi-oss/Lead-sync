@@ -132,7 +132,10 @@ class LandingPageForm
                 ->schema([
                     HiddenAttribute::load(TextInput::make('pabbly_webhook_url'))
                         ->label('Pabbly webhook URL for this page only')
-                        ->helperText('Leave empty to use the client\'s Pabbly URL.')
+                        ->helperText(fn (?LandingPage $record) => 'Leave empty to use the client\'s Pabbly URL.'
+                            .($record?->client?->hold_sends ? ' This page\'s client is on hold: nothing is sent until the hold is released (Clients).' : '')
+                            .($record?->client && ! $record->client->is_active ? ' This page\'s client is turned off: nothing is sent until it is turned on.' : ''))
+                        ->autocomplete('new-password')
                         ->url()
                         ->rule(fn (?LandingPage $record) => new SafeWebhookUrl(saved: HiddenAttribute::read($record, 'pabbly_webhook_url')))
                         ->password()

@@ -180,7 +180,7 @@ Add an outgoing webhook for "lead/contact created" (and "updated", if available)
 - Form fields named like passwords, card numbers or captcha answers are removed before a submission is saved or sent (the saved copy shows `[removed]`). They are recognised by the field's name (`ignored_field_keys` and `ignored_field_contains` in `config/leadsync.php`), so a secret in a field with another name is kept. A submission that can't be read at all is logged as it arrived.
 - **Save `lead_id` into an EngageFlow custom field** (e.g. `lead_ref`). Matching is then exact. Without it, matching falls back to email, then phone.
 - If possible, **find the contact before creating it**. Lead Sync resends a lead when EngageFlow doesn't confirm it in time, and this avoids duplicates.
-- Keep any delay step **under 5 minutes**, or EngageFlow's confirmation arrives after the next resend.
+- Keep any delay step **under 5 minutes**. Lead Sync expects EngageFlow's confirmation within about 15 minutes; if several leads go unconfirmed, it puts the client on hold.
 
 ### 3.4 Landing pages
 Paste the **client's landing page webhook** into every page's form (its webhook / integration settings, or the page code).
@@ -207,8 +207,8 @@ Each page also keeps its own webhook URL (on the landing page's screen), if you'
 
 ### How a lead flows
 1. A landing page sends the lead. If EngageFlow has just reported this person (its contact dated no more than 2 minutes before the sign-up, for example because the form also posts to EngageFlow), the lead is matched and deleted (below). Someone EngageFlow only knows from earlier is still sent, so they get this page's list and tag.
-2. If not, it is sent to Pabbly **straight away** (try 1).
-3. Lead Sync waits for EngageFlow to report the contact: 5 minutes after try 1, 15 after try 2, 30 after try 3. As soon as EngageFlow reports it, the lead is matched and deleted. If not, it is sent again.
+2. If not, it is sent to Pabbly (try 1) once EngageFlow data has arrived for that client, or after a day without any.
+3. Lead Sync gives EngageFlow 8 hours after each try to report the contact. As soon as it does, the lead is matched and deleted. If not, it is sent again, once EngageFlow has sent data since the last try, or after one more day. A send Pabbly did not accept is tried again after the 8 hours without waiting for EngageFlow.
 4. After 3 tries without a match the lead becomes **Failed** and the team gets an alert (within 15 minutes).
 
 If your landing pages *also* send leads to EngageFlow directly, set `LEADSYNC_GRACE_MINUTES=5` so Lead Sync waits for those first instead of sending them to Pabbly too.
@@ -218,7 +218,7 @@ As soon as EngageFlow confirms a lead, Lead Sync **deletes it**, along with its 
 To keep matched leads with their history instead, set `LEADSYNC_DELETE_MATCHED_LEADS=false` and run `php artisan optimize`.
 
 ### 3.6 Go live
-Turn **Hold Pabbly sends OFF**. Waiting leads are sent on the next minute.
+Turn **Hold Pabbly sends OFF**. Waiting leads are sent on the next minute if EngageFlow data has arrived for the client (or they are more than a day old). Others wait for it, for a day at most.
 For the first day, glance at the dashboard: "Synced" should grow and "Failed" stay at 0. Then add the next client.
 
 ---

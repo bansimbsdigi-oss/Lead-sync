@@ -127,7 +127,8 @@ Client B ──┬── LP B1 ─┐          │  (match, retry,   │
     "submitted_at": "2026-12-17T10:15:00Z"
   }
   ```
-- `attempt_count += 1`, `status = SENT`, `next_check_at = now + wait window` (**try 1 → 5 min, try 2 → 15 min, try 3 → 30 min**).
+- `attempt_count += 1`, `status = SENT`, `next_check_at = now + wait window` (**8 hours after each try** by default).
+- **Waiting for EngageFlow:** a try is only made, or counted, once EngageFlow data has arrived for the client, or after a day (`engageflow_max_wait_hours`, 24). Before the first send the day starts at the sign-up (or a retry); after a send it starts when the next try is due. A send Pabbly did not accept is retried after the normal wait, without waiting for EngageFlow.
 - Log the status code and response in `sync_attempts`.
 - Pabbly 2xx = accepted only (not proof the lead is in EngageFlow). Non-2xx or timeout = failed send, still counts as a try.
 - **A 4xx from Pabbly** (wrong or deleted URL) → alert straight away; no need to wait for 3 tries.
@@ -190,7 +191,8 @@ tests/Feature/...
 return [
     'max_attempts'      => 3,
     'grace_minutes'     => 5,            // wait for EngageFlow before the first send
-    'wait_minutes'      => [480, 480, 480],  // wait after try 1, 2, 3 (8 hours each); a try only counts once EngageFlow data has arrived
+    'wait_minutes'      => [480, 480, 480],  // wait after try 1, 2, 3 (8 hours each)
+    'engageflow_max_wait_hours' => 24,   // a try counts once EngageFlow data has arrived, or after this long
     'pabbly_timeout'    => 15,
     'notify_every_min'  => 15,
 ];

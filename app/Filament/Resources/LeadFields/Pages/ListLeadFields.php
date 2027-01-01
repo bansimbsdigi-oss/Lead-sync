@@ -3,11 +3,14 @@
 namespace App\Filament\Resources\LeadFields\Pages;
 
 use App\Filament\Resources\LeadFields\LeadFieldResource;
+use App\Filament\Support\IgnoresBadTableInput;
 use App\Models\LeadField;
 use Filament\Resources\Pages\ListRecords;
 
 class ListLeadFields extends ListRecords
 {
+    use IgnoresBadTableInput;
+
     protected static string $resource = LeadFieldResource::class;
 
     /** A warning when the list is full or nearly so. */

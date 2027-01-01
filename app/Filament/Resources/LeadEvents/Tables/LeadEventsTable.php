@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\LeadEvents\Tables;
 
+use App\Enums\LeadEventType;
 use App\Filament\Resources\Leads\LeadResource;
+use App\Filament\Support\FiltersAbove;
+use App\Filament\Support\PeriodFilter;
 use App\Filament\Support\ReceivedBetweenFilter;
 use App\Models\LeadEvent;
 use Filament\Support\Icons\Heroicon;
@@ -15,7 +18,7 @@ class LeadEventsTable
 {
     public static function configure(Table $table): Table
     {
-        return $table
+        return FiltersAbove::apply($table)
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['client', 'landingPage', 'lead:id,created_at']))
             ->columns([
                 TextColumn::make('created_at')
@@ -28,21 +31,26 @@ class LeadEventsTable
                 // Email under the name; a lead without a name shows it in the name's place.
                 TextColumn::make('name')
                     ->label('Lead')
-                    ->searchable(['name', 'email'])
+                    ->searchable(['name', 'email'], isIndividual: true)
                     ->description(fn (LeadEvent $record) => $record->name ? $record->email : null)
                     ->placeholder(fn (LeadEvent $record) => $record->email ?: '-'),
                 TextColumn::make('phone')
-                    ->searchable()
+                    ->searchable(query: fn (Builder $query, string $search) => LeadResource::wherePhoneMatches($query, $search), isIndividual: true)
+                    // The whole term is one number: "+91 - 98765" must not be split into words.
+                    ->splitIndividualSearchTerms(false)
                     ->copyable()
                     ->placeholder('-'),
                 TextColumn::make('client.name')
                     ->label('Client')
+                    ->searchable(isIndividual: true, isGlobal: false)
                     ->placeholder('(deleted)'),
                 TextColumn::make('landingPage.name')
                     ->label('Landing page')
+                    ->searchable(isIndividual: true, isGlobal: false)
                     ->placeholder('(deleted)')
                     ->toggleable(),
                 TextColumn::make('detail')
+                    ->searchable(isIndividual: true, isGlobal: false)
                     ->wrap()
                     ->limit(150)
                     ->tooltip(fn (?string $state) => mb_strlen((string) $state) > 150 ? $state : null)
@@ -50,15 +58,16 @@ class LeadEventsTable
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
-                SelectFilter::make('client')
-                    ->relationship('client', 'name')
-                    ->searchable()
-                    ->preload(),
+                FiltersAbove::client(),
+                PeriodFilter::make(),
+                SelectFilter::make('event')
+                    ->options(LeadEventType::class)
+                    ->multiple(),
                 SelectFilter::make('landingPage')
                     ->label('Landing page')
-                    ->relationship('landingPage', 'name')
-                    ->searchable()
-                    ->preload(),
+                    ->attribute('landing_page_id')
+                    ->options(fn () => LeadResource::landingPageOptions())
+                    ->searchable(),
                 ReceivedBetweenFilter::make('Date'),
             ])
             // Only while the lead exists (and is not a newer one with a reused number).

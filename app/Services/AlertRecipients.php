@@ -8,6 +8,7 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Notification as BaseNotification;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use RuntimeException;
 use Symfony\Component\Mime\Address;
 use Throwable;
 
@@ -85,7 +86,10 @@ class AlertRecipients
                 Notification::route($channel, $route)->notifyNow($notification);
                 $delivered = true;
             } catch (Throwable $e) {
-                report($e);
+                // Never the exception itself for Slack: its URL is a secret.
+                report($channel === SlackWebhookChannel::ROUTE
+                    ? new RuntimeException('Slack alert failed: '.PabblyResult::redact($e->getMessage(), (string) $route))
+                    : $e);
             }
         }
 

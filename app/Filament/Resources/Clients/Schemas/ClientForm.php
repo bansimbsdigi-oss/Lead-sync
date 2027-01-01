@@ -61,6 +61,7 @@ class ClientForm
                             ->rule(fn (?Client $record) => new SafeWebhookUrl(saved: HiddenAttribute::read($record, 'pabbly_webhook_url')))
                             ->password()
                             ->revealable()
+                            ->autocomplete('new-password') // never the browser's saved sign-in password
                             ->maxLength(2000)
                             ->placeholder('https://connect.pabbly.com/workflow/sendwebhookdata/...'),
                     ]),
@@ -75,6 +76,7 @@ class ClientForm
                             ->helperText('Copy exactly this value into EngageFlow. At least 24 characters, no spaces. Changes apply once you save.')
                             ->password()
                             ->revealable()
+                            ->autocomplete('new-password')
                             // An unreadable one can stay: the old APP_KEY may still be put back.
                             ->required(fn (?Client $record) => ! HiddenAttribute::unreadable($record, 'engageflow_webhook_secret'))
                             ->maxLength(255)
@@ -118,6 +120,8 @@ class ClientForm
                             ->label('Channel')
                             ->options(['mail' => 'Email'])
                             ->helperText('How the client gets its copy of alerts.')
+                            ->requiredWith('notify_to')
+                            ->validationMessages(['required_with' => 'Choose a channel, or clear the email: without a channel no copy is sent.'])
                             ->placeholder('None'),
                         TextInput::make('notify_to')
                             ->label('Email')

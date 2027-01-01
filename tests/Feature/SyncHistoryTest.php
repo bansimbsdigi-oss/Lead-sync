@@ -203,7 +203,7 @@ class SyncHistoryTest extends TestCase
 
         $tabs = [
             'received' => ['received', 'invalid'], 'sent' => ['sent'], 'synced' => ['synced'],
-            'failed' => ['send_failed', 'failed'], 'deleted' => ['deleted'],
+            'send_failed' => ['send_failed'], 'failed' => ['failed'], 'retried' => ['retried'], 'deleted' => ['deleted'],
         ];
 
         foreach ($tabs as $tab => $shown) {

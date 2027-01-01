@@ -10,6 +10,7 @@ use App\Models\Lead;
 use App\Models\LeadEvent;
 use App\Models\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -70,6 +71,20 @@ class LeadSender
     }
 
     /**
+     * Nowhere to send this lead (no address on its page or client): it waits,
+     * with no try made or counted, and is looked at again later. The team is
+     * told unless $alert is false (already done for this client).
+     */
+    public function waitForAddress(Lead $lead, bool $alert = true): void
+    {
+        $lead->update(['next_check_at' => now()->addMinutes(max(1, (int) config('leadsync.engageflow_recheck_minutes')))]);
+
+        if ($alert) {
+            PabblyWebhookBroken::dispatch($lead, new PabblyResult(null, []));
+        }
+    }
+
+    /**
      * A send that crashed still counts as a try. The caller holds the lead's
      * lock, and passes the lead as it is now, inside a transaction.
      */
@@ -112,13 +127,18 @@ class LeadSender
     {
         $lead->refresh()->load('client', 'landingPage.client');
 
-        $refusal = match (true) {
-            $lead->status !== LeadStatus::Failed => "It is not Failed any more (it is now {$lead->status->getLabel()}). Refresh the page.",
-            ! $lead->client->is_active => 'Its client is turned off. Turn the client on first.',
-            (bool) $lead->client->hold_sends => 'Its client is on hold. Release the hold first.',
-            ! preg_match('#^https?://#i', (string) $lead->pabblyUrl()) => 'No usable Pabbly webhook address is set for its client or landing page.',
-            default => null,
-        };
+        try {
+            $refusal = match (true) {
+                $lead->status !== LeadStatus::Failed => "It is not Failed any more (it is now {$lead->status->getLabel()}). Refresh the page.",
+                ! $lead->client->is_active => 'Its client is turned off. Turn the client on first.',
+                (bool) $lead->client->hold_sends => 'Its client is on hold. Release the hold first.',
+                ! preg_match('#^https?://#i', (string) $lead->pabblyUrl()) => 'No usable Pabbly webhook address is set for its client or landing page.',
+                default => null,
+            };
+        } catch (DecryptException) {
+            // Saved under another APP_KEY.
+            $refusal = 'The Pabbly webhook address cannot be read. Enter it again in the client or landing page settings.';
+        }
 
         if ($refusal !== null) {
             return self::outcome(false, 'Not sent', $refusal);
@@ -155,7 +175,7 @@ class LeadSender
             return self::outcome(true, "Pabbly accepted the lead (HTTP {$result->statusCode})", 'It now waits for EngageFlow to confirm it.');
         }
 
-        return self::outcome(false, 'Pabbly did not accept the lead', Str::limit($result->summary(), 200).' It will be tried again by itself.');
+        return self::outcome(false, 'Pabbly did not accept the lead', Str::limit($result->summary(), 200).' It is tried again after the wait.');
     }
 
     /** @return array{ok: bool, title: string, body: ?string} */
@@ -175,12 +195,12 @@ class LeadSender
             'status' => LeadStatus::Sent,
             'attempt_count' => $attempt,
             'first_sent_at' => $lead->roundFirstSentAt(),
-            'next_check_at' => now()->addMinutes($this->waitMinutes($attempt)),
+            'next_check_at' => now()->addMinutes(self::waitMinutes($attempt)),
         ]);
     }
 
     /** Minutes to wait for EngageFlow after this try (the last value repeats). */
-    private function waitMinutes(int $attempt): int
+    public static function waitMinutes(int $attempt): int
     {
         $waits = config('leadsync.wait_minutes');
 

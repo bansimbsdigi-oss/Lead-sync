@@ -66,7 +66,8 @@ class LeadField extends Model
         return ! in_array($this->key, self::defaults(), true)
             && $this->merged_into_id === null
             && ! $this->merging
-            && ! $this->mergedFrom()->exists();
+            // The fields list has already looked this up.
+            && ! ($this->getAttributes()['merged_from_exists'] ?? $this->mergedFrom()->exists());
     }
 
     /** Fields in use: not merged into another one. */

@@ -20,6 +20,11 @@ use UnitEnum;
 
 class ClientResource extends Resource
 {
+    // "Landing pages", not "Landing Pages": the same spelling as the menu.
+    protected static bool $hasTitleCaseModelLabel = false;
+
+    protected static ?string $pluralModelLabel = 'Clients';
+
     protected static ?string $model = Client::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;

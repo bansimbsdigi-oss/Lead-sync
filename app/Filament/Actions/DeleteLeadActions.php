@@ -13,6 +13,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Livewire\Component;
 
 /** "Delete" for leads that are given up on (Failed, Invalid): one, or many selected. */
 class DeleteLeadActions
@@ -34,8 +35,11 @@ class DeleteLeadActions
             ->modalHeading('Delete this lead?')
             ->modalDescription(self::DESCRIPTION)
             ->successNotificationTitle('Lead deleted')
-            ->action(function (Lead $record, Action $action) {
-                if (! self::delete($record)) {
+            ->action(function (Lead $record, Action $action, Component $livewire) {
+                $deleted = self::delete($record);
+                $livewire->dispatch('refresh-sidebar'); // the "Failed" badge in the menu
+
+                if (! $deleted) {
                     Notification::make()->title('Could not delete this lead')
                         ->body('It changed meanwhile, or a send is still running. Refresh and try again.')
                         ->warning()->send();
@@ -57,13 +61,32 @@ class DeleteLeadActions
             ->modalHeading('Delete the selected leads?')
             ->modalDescription(self::DESCRIPTION.' Only failed and invalid leads are deleted; others are skipped.')
             ->deselectRecordsAfterCompletion()
-            ->action(function (Collection $records) {
-                $deleted = $records->filter(fn (Lead $lead) => self::delete($lead))->count();
-                $skipped = $records->count() - $deleted;
+            ->action(function (Collection $records, Component $livewire) {
+                $started = now();
+                $deleted = $tried = 0;
+
+                foreach ($records as $lead) {
+                    if ($started->diffInSeconds(now()) >= SendLeadActions::BULK_SECONDS) {
+                        break;
+                    }
+
+                    $deleted += (int) self::delete($lead);
+                    $tried++;
+                }
+
+                $skipped = $tried - $deleted;
+                $left = $records->count() - $tried;
+                $livewire->dispatch('refresh-sidebar');
+
+                $notes = array_filter([
+                    $skipped ? "{$skipped} skipped (not failed or invalid, or busy)." : null,
+                    $left ? SendLeadActions::leftNote($left, 'deleted', 'delete') : null,
+                ]);
 
                 Notification::make()->title("{$deleted} lead(s) deleted")
-                    ->body($skipped ? "{$skipped} skipped (not failed or invalid, or busy)." : null)
-                    ->success()->send();
+                    ->body($notes ? implode(' ', $notes) : null)
+                    ->status($left ? 'warning' : 'success')
+                    ->send();
             });
     }
 

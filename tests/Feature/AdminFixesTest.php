@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LeadEventType;
 use App\Enums\LeadStatus;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Resources\Clients\Pages\CreateClient;
@@ -16,7 +17,7 @@ use App\Filament\Widgets\LeadStatsOverview;
 use App\Models\Client;
 use App\Models\LandingPage;
 use App\Models\Lead;
-use App\Models\SyncedTally;
+use App\Models\LeadEvent;
 use App\Models\User;
 use App\Rules\SafeWebhookUrl;
 use Database\Seeders\AdminUserSeeder;
@@ -162,16 +163,17 @@ class AdminFixesTest extends TestCase
     #[Test]
     public function leads_today_does_not_fall_when_a_lead_is_confirmed_and_deleted(): void
     {
-        config(['leadsync.delete_matched_leads' => true]);
-        Lead::factory()->for($this->page())->create(['client_id' => $this->client->id]);
-        SyncedTally::record($this->client->id);
-        SyncedTally::record($this->client->id);
+        $page = $this->page();
+
+        foreach (range(1, 3) as $i) {
+            $lead = Lead::factory()->for($page)->create(['client_id' => $this->client->id]);
+            LeadEvent::record($lead, LeadEventType::Received);
+        }
+
+        LeadEvent::record($lead, LeadEventType::Received); // signed up again: counted once
+        $lead->delete();
 
         Livewire::test(LeadStatsOverview::class)->assertSeeInOrder(['Leads today', '3', 'Waiting']);
-
-        config(['leadsync.delete_matched_leads' => false]); // kept leads are not counted twice
-
-        Livewire::test(LeadStatsOverview::class)->assertSeeInOrder(['Leads today', '1', 'Waiting']);
     }
 
     #[Test]

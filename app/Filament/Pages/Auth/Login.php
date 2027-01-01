@@ -17,8 +17,14 @@ use SensitiveParameter;
 /** Sign in with a username or an email address. */
 class Login extends BaseLogin
 {
-    /** Attempts allowed per name entered, from any address, in the window below. */
+    /** Attempts allowed per name entered from one address, in the window below. */
     private const ATTEMPTS_PER_LOGIN = 10;
+
+    /**
+     * ...and per name from all addresses together. Higher, so someone who only
+     * knows the username can't lock its owner out with ten wrong tries.
+     */
+    private const ATTEMPTS_PER_LOGIN_ANYWHERE = 30;
 
     private const WINDOW_SECONDS = 300;
 
@@ -29,35 +35,54 @@ class Login extends BaseLogin
     #[Exposed]
     public function authenticate(): ?LoginResponse
     {
-        $key = $this->attemptsKey($this->data['email'] ?? null);
+        [$here, $anywhere] = self::attemptKeys($this->data['email'] ?? null, (string) request()->ip());
 
-        if (RateLimiter::tooManyAttempts($key, self::ATTEMPTS_PER_LOGIN)) {
-            $this->getRateLimitedNotification(new TooManyRequestsException(
-                static::class, 'authenticate', (string) request()->ip(), RateLimiter::availableIn($key),
-            ))?->send();
+        foreach ([[$here, self::ATTEMPTS_PER_LOGIN], [$anywhere, self::ATTEMPTS_PER_LOGIN_ANYWHERE]] as [$key, $limit]) {
+            if (RateLimiter::tooManyAttempts($key, $limit)) {
+                $this->getRateLimitedNotification(new TooManyRequestsException(
+                    static::class, 'authenticate', (string) request()->ip(), RateLimiter::availableIn($key),
+                ))?->send();
 
-            return null;
+                return null;
+            }
         }
 
-        RateLimiter::hit($key, self::WINDOW_SECONDS);
+        RateLimiter::hit($here, self::WINDOW_SECONDS);
+        RateLimiter::hit($anywhere, self::WINDOW_SECONDS);
 
         $response = parent::authenticate();
 
         if ($response) {
-            RateLimiter::clear($key);
+            // Only this address's count: other addresses' wrong tries still count against them.
+            RateLimiter::clear($here);
         }
 
         return $response;
     }
 
     /**
+     * The two counters for a sign-in try: this name from this address, and this name from anywhere.
+     *
+     * @return array{string, string}
+     */
+    public static function attemptKeys(mixed $login, string $ip): array
+    {
+        $anywhere = self::attemptsKey($login);
+
+        return [$anywhere.':'.sha1($ip), $anywhere];
+    }
+
+    /**
      * By the account found, as the database may match "ádmin" to "admin"; for
      * unknown names, accents and case are folded away.
      */
-    private function attemptsKey(mixed $login): string
+    private static function attemptsKey(mixed $login): string
     {
         $login = trim(is_string($login) ? $login : '');
-        $user = $login === '' ? null : (User::where('email', $login)->first() ?? User::where('username', $login)->first());
+        // The same lookup as signing in (capitals don't matter), so one account has one counter.
+        $lower = Str::lower($login);
+        $user = $login === '' ? null : (User::whereRaw('LOWER(email) = ?', [$lower])->first()
+            ?? User::whereRaw('LOWER(username) = ?', [$lower])->first());
 
         return 'admin-login:'.($user ? 'user:'.$user->getKey() : sha1(Str::lower(Str::ascii($login))));
     }

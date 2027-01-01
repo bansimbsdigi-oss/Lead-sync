@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Support\InitialsAvatar;
 use App\Notifications\AlertNotification;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -51,6 +52,7 @@ class AdminPanelProvider extends PanelProvider
                 'info' => Color::Blue,
             ])
             ->font('Plus Jakarta Sans')
+            ->defaultAvatarProvider(InitialsAvatar::class)
             ->sidebarWidth('17rem')
             ->sidebarCollapsibleOnDesktop()
             // Full width for tables; create, edit and view pages set their own, narrower width.

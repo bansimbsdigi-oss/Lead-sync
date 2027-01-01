@@ -28,6 +28,9 @@ class LeadNormalizerTest extends TestCase
     public static function phones(): array
     {
         return [
+            'a date and a number' => ['12/05/1990 9876543210', null],
+            'two numbers with a slash' => ['9876543210 / 9123456780', '919876543210'],
+            'text then a trunk prefix' => ['na / 09876543210', '919876543210'],
             'plain 10 digits' => ['9876543210', '919876543210'],
             'with +91 and spaces' => ['+91 98765 43210', '919876543210'],
             'with dashes and brackets' => ['(+91) 98765-43210', '919876543210'],
@@ -53,6 +56,12 @@ class LeadNormalizerTest extends TestCase
             'x inside a +91 number' => ['+91 987654 x 3210', '919876543210'],
             'x extension' => ['9876543210 x 12', '919876543210'],
             'ext after foreign number' => ['+45 20 12 34 56 ext 7', '4520123456'],
+            'two numbers' => ['9876543210 / 9123456780', '919876543210'],
+            'two numbers, first junk' => ['9999999999, 9123456780', '919123456780'],
+            'two numbers, neither whole' => ['98765 / 43', null],
+            'Devanagari digits' => ['+९१ ९८७६५ ४३२१०', '919876543210'],
+            'Arabic-Indic digits' => ['٩٨٧٦٥٤٣٢١٠', '919876543210'],
+            'zero width and NBSP' => ["\u{200B}98765\u{00A0}43210\u{FEFF}", '919876543210'],
         ];
     }
 
@@ -68,6 +77,7 @@ class LeadNormalizerTest extends TestCase
         return [
             'mixed case and spaces' => ['  Ravi.Kumar@Example.COM ', 'ravi.kumar@example.com'],
             'invalid' => ['not-an-email', null],
+            'invisible characters' => ["\u{200B}ravi@example.com\u{00A0}", 'ravi@example.com'],
             'empty' => ['', null],
             'null' => [null, null],
         ];

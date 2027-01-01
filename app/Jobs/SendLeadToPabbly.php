@@ -63,6 +63,12 @@ class SendLeadToPabbly implements ShouldQueue
             return; // put on hold or turned off while queued: no try used, sent once switched back
         }
 
+        if (! $lead->hasPabblyAddress()) {
+            $sender->waitForAddress($lead); // removed while queued, or this page never had one
+
+            return;
+        }
+
         $sender->send($lead);
     }
 

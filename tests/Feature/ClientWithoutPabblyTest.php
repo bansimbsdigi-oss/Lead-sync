@@ -100,7 +100,7 @@ class ClientWithoutPabblyTest extends TestCase
         Lead::factory()->for($client)->create(['landing_page_id' => $page->id, 'status' => LeadStatus::Failed]);
 
         Livewire::test(ListClients::class)
-            ->callAction(TestAction::make('delete')->table($client));
+            ->callAction(TestAction::make('delete')->table($client), ['confirm_name' => $client->name]);
 
         $this->assertModelMissing($client);
         $this->assertSame(0, Lead::count());
@@ -112,7 +112,7 @@ class ClientWithoutPabblyTest extends TestCase
         $client = Client::factory()->create();
 
         Livewire::test(ViewClient::class, ['record' => $client->getRouteKey()])
-            ->callAction('delete');
+            ->callAction('delete', ['confirm_name' => $client->name]);
 
         $this->assertModelMissing($client);
     }
@@ -130,8 +130,16 @@ class ClientWithoutPabblyTest extends TestCase
     }
 
     #[Test]
-    public function a_switched_off_client_needs_its_name_typed_to_be_deleted(): void
+    public function a_client_needs_its_name_typed_to_be_deleted_whether_it_is_on_or_off(): void
     {
+        $active = Client::factory()->create(['name' => 'Busy Coach']);
+
+        Livewire::test(ListClients::class)
+            ->callAction(TestAction::make('delete')->table($active), ['confirm_name' => ''])
+            ->assertHasFormErrors(['confirm_name']);
+
+        $this->assertModelExists($active);
+
         $client = Client::factory()->create(['name' => 'Old Coach', 'is_active' => false]);
 
         Livewire::test(ListClients::class)

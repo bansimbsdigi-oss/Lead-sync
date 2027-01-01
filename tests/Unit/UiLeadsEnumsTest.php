@@ -16,7 +16,7 @@ class UiLeadsEnumsTest extends TestCase
     public function every_status_has_a_label_colour_icon_and_meaning(): void
     {
         $expected = [
-            'pending' => ['Pending', 'gray'],
+            'pending' => ['Waiting', 'gray'],
             'sent' => ['Sent', 'info'],
             'synced' => ['Synced', 'success'],
             'failed' => ['Failed', 'danger'],

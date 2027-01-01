@@ -8,6 +8,7 @@ use App\Filament\Support\ChangedFields;
 use App\Filament\Support\HiddenAttribute;
 use App\Models\Client;
 use Filament\Actions\ViewAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Enums\Width;
 use Illuminate\Database\Eloquent\Model;
@@ -36,8 +37,23 @@ class EditClient extends EditRecord
     {
         $data = ChangedFields::only($data, $this->loaded);
 
-        // Held only because it had no Pabbly address: now it has one, so the waiting leads can go.
-        if (filled($data['pabbly_webhook_url'] ?? null) && $this->getRecord()->hold_reason === Client::NO_PABBLY_HOLD) {
+        $record = $this->getRecord();
+        $hasAddress = array_key_exists('pabbly_webhook_url', $data)
+            ? filled($data['pabbly_webhook_url']) || $record->landingPages()->whereNotNull('pabbly_webhook_url')->exists()
+            : $record->hasPabblyAddress();
+
+        if (! $hasAddress && ! ($data['hold_sends'] ?? $record->hold_sends)) {
+            // Nowhere to send: not on hold, every lead would use up its tries and fail.
+            $data['hold_sends'] = true;
+            $data['hold_reason'] = Client::NO_PABBLY_HOLD;
+
+            Notification::make()
+                ->title('Sends are on hold: no Pabbly webhook address')
+                ->body('Leads are collected and wait. Add the address and the hold is released by itself.')
+                ->warning()
+                ->send();
+        } elseif (filled($data['pabbly_webhook_url'] ?? null) && $record->hold_reason === Client::NO_PABBLY_HOLD) {
+            // Held only because it had no Pabbly address: now it has one, so the waiting leads can go.
             $data['hold_sends'] = false;
         }
 

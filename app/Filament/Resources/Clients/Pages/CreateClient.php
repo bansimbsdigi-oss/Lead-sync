@@ -19,7 +19,8 @@ class CreateClient extends CreateRecord
      */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        if (blank($data['pabbly_webhook_url'] ?? null)) {
+        // A hold switched on by hand keeps no reason: it is not released by itself later.
+        if (blank($data['pabbly_webhook_url'] ?? null) && ! ($data['hold_sends'] ?? false)) {
             $data['hold_sends'] = true;
             $data['hold_reason'] = Client::NO_PABBLY_HOLD;
         }

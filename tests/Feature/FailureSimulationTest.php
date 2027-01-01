@@ -107,7 +107,7 @@ class FailureSimulationTest extends TestCase
         $this->assertSame([], $this->pabbly->received);
         Notification::assertSentOnDemand(PabblyWebhookBrokenNotification::class,
             fn ($n) => str_contains($n->problem, 'No Pabbly webhook URL'));
-        $this->assertSame(1, Lead::sole()->attempt_count);
+        $this->assertSame(0, Lead::sole()->attempt_count, 'the lead waits for an address');
     }
 
     #[Test]

@@ -42,7 +42,8 @@ class WebhookLogInfolist
                     ])
                     ->schema([
                         TextEntry::make('payload_json')
-                            ->label('')
+                            ->label('Body')
+                            ->hiddenLabel()
                             ->state(fn (WebhookLog $record) => Display::json($record->payload))
                             ->html(),
                     ]),

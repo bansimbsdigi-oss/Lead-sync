@@ -69,6 +69,11 @@ class SystemHealthOverview extends StatsOverviewWidget
 
         $stats = [$cron, $leadCheck, $waiting, $failed];
 
+        // Words, not numbers: a smaller size (see admin.css).
+        foreach ([$cron, $leadCheck, $waiting] as $stat) {
+            $stat->extraAttributes(['class' => 'ls-stat-text']);
+        }
+
         $app = $report['app'];
 
         if (! $app['ok']) {
@@ -78,7 +83,17 @@ class SystemHealthOverview extends StatsOverviewWidget
                     $app['debug_in_production'] ? 'Debug mode is on. Ask your developer to turn it off.' : null,
                     $app['secrets_readable'] ? null : 'Saved Pabbly URLs and secrets can\'t be read because the app key was changed. Ask your developer to restore it.',
                 ])))
-                ->color('danger');
+                ->color('danger')
+                ->extraAttributes(['class' => 'ls-stat-text']);
+        }
+
+        // A card that reports a problem gets a red (or amber) bar.
+        foreach ($stats as $stat) {
+            $mark = ['danger' => 'ls-stat-bad', 'warning' => 'ls-stat-warn'][$stat->getColor()] ?? null;
+
+            if ($mark) {
+                $stat->extraAttributes(['class' => trim(($stat->getExtraAttributes()['class'] ?? '').' '.$mark)]);
+            }
         }
 
         return $stats;

@@ -54,6 +54,12 @@ class CreateClient extends Command
         ]);
 
         $this->info("Client \"{$client->name}\" created (ID {$client->id}).");
+
+        if ($client->hold_sends) {
+            $this->warn('No Pabbly webhook URL was given, so its sends are on hold: leads are collected and wait.');
+            $this->warn('Add the URL in the admin panel (or to a landing page) and the hold is released.');
+        }
+
         $this->newLine();
         $this->line('Landing page webhook URL (one for all this client\'s pages; send the page address as page_url):');
         $this->line(route('webhooks.client-lp', $client->lp_webhook_key));

@@ -202,6 +202,7 @@ class ProcessLpLead implements ShouldQueue
             $changes += [
                 'status' => LeadStatus::Pending, 'attempt_count' => 0, 'next_check_at' => null,
                 'notified_at' => null, 'landing_page_id' => $page->id,
+                'wait_restarted_at' => now(), // the wait for EngageFlow starts over
             ];
         }
 
@@ -290,11 +291,12 @@ class ProcessLpLead implements ShouldQueue
     private function sendNow(int $leadId): void
     {
         $attempts = Cache::lock("lead:{$leadId}", 10)->get(function () use ($leadId) {
-            $lead = Lead::with('client')->find($leadId); // gone if it was matched
+            $lead = Lead::with('client', 'landingPage')->find($leadId); // gone if it was matched
 
             if (! $lead || $lead->isClosed() || $lead->next_check_at?->isFuture()
                 || ! $lead->client?->is_active || $lead->client->hold_sends
                 || $lead->attempt_count >= (int) config('leadsync.max_attempts')
+                || ! $lead->hasPabblyAddress() // waits for one (see ReconcileLeads)
                 || ! $lead->engageflowHasSpoken()) {
                 return null;
             }

@@ -109,7 +109,10 @@ class LpWebhookController extends Controller
         $body = trim($request->getContent());
 
         if (! in_array($body, ['', '{}', '[]', 'null'], true)) {
-            $this->log($request, $clientId, $pageId, ['_unreadable_body' => Utf8::string(mb_strcut($body, 0, 10000, '8bit'))], [
+            // Masked before it is cut, so a cut can't leave half a secret unrecognised.
+            $readable = PayloadRedactor::redactText(Utf8::string($body));
+
+            $this->log($request, $clientId, $pageId, ['_unreadable_body' => mb_strcut($readable, 0, 10000, '8bit')], [
                 'processed_at' => now(),
                 'error' => 'The submission could not be read (not valid form data or JSON).',
             ]);

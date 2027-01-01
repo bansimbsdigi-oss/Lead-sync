@@ -7,6 +7,7 @@ use App\Filament\Resources\Leads\Pages\ListLeads;
 use App\Filament\Resources\Leads\Pages\ViewLead;
 use App\Filament\Resources\Leads\Schemas\LeadInfolist;
 use App\Filament\Resources\Leads\Tables\LeadsTable;
+use App\Models\LandingPage;
 use App\Models\Lead;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -29,6 +30,10 @@ class LeadResource extends Resource
     protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'email';
+
+    protected static ?string $pluralModelLabel = 'Leads';
+
+    protected static bool $hasTitleCaseModelLabel = false;
 
     public static function getNavigationBadge(): ?string
     {
@@ -56,6 +61,43 @@ class LeadResource extends Resource
     public static function getGloballySearchableAttributes(): array
     {
         return ['name', 'email', 'phone'];
+    }
+
+    /**
+     * Phones are stored as digits only, so "+91 98765-43210" is searched by its
+     * digits. A term with letters or no digits finds no phone.
+     */
+    public static function wherePhoneMatches(Builder $query, string $search): Builder
+    {
+        $digits = preg_replace('/\D+/', '', $search);
+
+        if ($digits === '' || preg_match('/\p{L}/u', $search)) {
+            return $query->whereRaw('1 = 0'); // never "everything"
+        }
+
+        return $query->where($query->qualifyColumn('phone'), 'like', "%{$digits}%");
+    }
+
+    /** @param  array<string>  $searchAttributes */
+    protected static function applyGlobalSearchAttributeConstraint(Builder $query, string $search, array $searchAttributes, bool &$isFirst): Builder
+    {
+        if ($searchAttributes !== ['phone']) {
+            return parent::applyGlobalSearchAttributeConstraint($query, $search, $searchAttributes, $isFirst);
+        }
+
+        $query->{$isFirst ? 'where' : 'orWhere'}(fn (Builder $query) => static::wherePhoneMatches($query, $search));
+        $isFirst = false;
+
+        return $query;
+    }
+
+    /** @return array<int, string> "Client - Page": page names alone repeat across clients. */
+    public static function landingPageOptions(): array
+    {
+        return LandingPage::with('client')->get()
+            ->mapWithKeys(fn (LandingPage $page) => [$page->id => "{$page->client?->name} - {$page->name}"])
+            ->sort(SORT_NATURAL | SORT_FLAG_CASE)
+            ->all();
     }
 
     public static function getGlobalSearchResultTitle(Model $record): string

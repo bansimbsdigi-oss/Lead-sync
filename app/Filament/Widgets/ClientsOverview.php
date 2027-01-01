@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Enums\LeadStatus;
 use App\Filament\Resources\Clients\ClientResource;
+use App\Filament\Resources\Clients\Tables\ClientsTable;
 use App\Models\Client;
 use App\Models\WebhookLog;
 use Filament\Support\Icons\Heroicon;
@@ -36,6 +37,7 @@ class ClientsOverview extends TableWidget
                 Client::query()
                     ->where('is_active', true)
                     ->withCount([
+                        'landingPages as pabbly_pages_count' => fn (Builder $q) => $q->whereNotNull('pabbly_webhook_url'),
                         'leads as waiting_count' => fn (Builder $q) => $q->whereIn('status', LeadStatus::open()),
                         'leads as failed_count' => fn (Builder $q) => $q->where('status', LeadStatus::Failed),
                     ])
@@ -45,9 +47,11 @@ class ClientsOverview extends TableWidget
                         'last_engageflow_webhook_at' => $lastWebhook(WebhookLog::SOURCE_ENGAGEFLOW),
                     ])
             )
+            ->poll('30s')
             ->defaultSort('failed_count', 'desc')
             ->columns([
                 TextColumn::make('name')->label('Client')->searchable(),
+                ClientsTable::sendsColumn(),
                 TextColumn::make('waiting_count')->label('In progress')->badge()->color('info')->sortable(),
                 TextColumn::make('synced_today_count')->label('Synced today')->badge()->color('success')->sortable()
                     ->formatStateUsing(fn ($state) => (int) $state)->default(0),

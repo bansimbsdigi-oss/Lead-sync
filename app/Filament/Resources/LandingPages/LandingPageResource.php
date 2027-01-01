@@ -19,6 +19,11 @@ use UnitEnum;
 
 class LandingPageResource extends Resource
 {
+    // "Landing pages", not "Landing Pages": the same spelling as the menu.
+    protected static bool $hasTitleCaseModelLabel = false;
+
+    protected static ?string $pluralModelLabel = 'Landing pages';
+
     protected static ?string $model = LandingPage::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWindow;

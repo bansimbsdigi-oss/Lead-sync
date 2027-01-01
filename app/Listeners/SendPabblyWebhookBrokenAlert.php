@@ -47,7 +47,17 @@ class SendPabblyWebhookBrokenAlert implements ShouldQueue
         // The cooldown starts only once someone was told: if sending failed,
         // the next broken send tries again.
         if ($delivered) {
-            Cache::put($key, true, now()->addMinutes((int) config('leadsync.alerts.broken_webhook_cooldown_minutes')));
+            // A missing address stays until someone adds one: remind less often.
+            $cooldown = $event->noAddress ? 'no_address_cooldown_minutes' : 'broken_webhook_cooldown_minutes';
+
+            $minutes = (int) config("leadsync.alerts.{$cooldown}");
+
+            // A blank or wrong setting must not mean "alert on every run".
+            if ($minutes < 1) {
+                $minutes = $event->noAddress ? 1440 : 60;
+            }
+
+            Cache::put($key, true, now()->addMinutes($minutes));
         }
     }
 }

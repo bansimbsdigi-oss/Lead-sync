@@ -29,6 +29,8 @@ class LeadEventResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Sync history';
 
+    protected static bool $hasTitleCaseModelLabel = false;
+
     protected static ?string $slug = 'sync-history';
 
     public static function canCreate(): bool
